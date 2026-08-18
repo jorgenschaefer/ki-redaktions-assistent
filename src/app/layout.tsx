@@ -22,8 +22,8 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="de" className={`${newsreader.variable} ${instrumentSans.variable}`}>
-      <body className="bg-paper text-ink font-sans antialiased">{children}</body>
+    <html lang="de" className={`${newsreader.variable} ${instrumentSans.variable} bg-paper`}>
+      <body className="bg-paper text-ink min-h-screen font-sans antialiased">{children}</body>
     </html>
   )
 }

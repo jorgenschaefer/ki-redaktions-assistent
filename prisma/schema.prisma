@@ -1,4 +1,3 @@
-// Datenmodell folgt mit der Draft-Verwaltung.
 // Die Verbindung steht in prisma.config.ts — Prisma 7 kennt kein `url` mehr im Schema.
 datasource db {
   provider = "sqlite"
@@ -7,4 +6,16 @@ datasource db {
 generator client {
   provider = "prisma-client"
   output   = "../src/generated/prisma"
+}
+
+/// Aggregatwurzel: Titel, Zielformat und genau ein Dokument. Threads, Nachrichten und
+/// Vorschläge hängen später darunter und fallen mit dem Draft.
+model Draft {
+  id           String   @id @default(cuid())
+  title        String
+  /// Aufzählung als Zeichenkette, weil SQLite unter Prisma keine kennt.
+  targetFormat String
+  /// ProseMirror-JSON, serialisiert.
+  doc          String
+  updatedAt    DateTime @updatedAt
 }

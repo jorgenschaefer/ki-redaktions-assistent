@@ -17,8 +17,10 @@ describe('Prisma-Konfiguration', () => {
    * Zusicherung oben bliebe dabei erfüllt, solange die Variable ungesetzt ist.
    */
   it('liest den Pfad aus keiner Umgebungsvariable', async () => {
-    const source = await readFile(new URL('./prisma.config.ts', import.meta.url), 'utf8')
+    for (const file of ['./prisma.config.ts', './src/db/database-url.ts']) {
+      const source = await readFile(new URL(file, import.meta.url), 'utf8')
 
-    expect(source).not.toMatch(/process\.env/)
+      expect(source).not.toMatch(/process\.env/)
+    }
   })
 })

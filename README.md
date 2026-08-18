@@ -14,7 +14,7 @@ npx prisma migrate dev   # legt die SQLite-Datei an und führt die Migrationen a
 npm run dev
 ```
 
-Die Datenbank ist eine Datei unter `prisma/dev.db`; ihr Pfad steht fest in `prisma.config.ts` und wird nicht aus der Umgebung gelesen. Der Entwicklungsserver läuft danach auf <http://localhost:3000>.
+Die Datenbank ist eine Datei unter `prisma/dev.db`; ihr Pfad steht als eine Zeile in `src/db/database-url.ts`, aus der sowohl die Migrationen (`prisma.config.ts`) als auch die Anwendung lesen. Für den Start wird keine Umgebungsvariable gebraucht. `DATABASE_URL` überschreibt den Pfad **nur für die Anwendung** — das ist der Zugang der Tests zu ihrer Datenbank im Arbeitsspeicher, kein Schalter für den Betrieb: die Migrationen folgen ihm nicht. Der Entwicklungsserver läuft danach auf <http://localhost:3000>.
 
 Alle Prüfungen auf einmal — Typen, Linter, Tests:
 

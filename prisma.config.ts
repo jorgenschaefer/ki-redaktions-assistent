@@ -1,10 +1,5 @@
 import { defineConfig } from 'prisma/config'
-
-/**
- * Hardkodierte SQLite-Datei statt einer Umgebungsvariable: wer das Repository klont,
- * soll ohne Docker und ohne vorbereitete Umgebung migrieren und starten können.
- */
-const databaseUrl = 'file:./prisma/dev.db'
+import { databaseUrl } from './src/db/database-url'
 
 export default defineConfig({
   schema: 'prisma/schema.prisma',

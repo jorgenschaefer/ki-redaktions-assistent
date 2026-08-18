@@ -1,0 +1,59 @@
+/**
+ * Der Datenzugriff auf Drafts — die einzige Stelle, die weiß, dass das Dokument als
+ * serialisiertes JSON in einer Textspalte liegt und das Zielformat als Zeichenkette.
+ */
+import { prisma } from '@/db/prisma'
+import { editorDocumentSchema, type EditorDocument } from '@/editor/document'
+import { targetFormatSchema, type Draft, type DraftSummary, type NewDraft } from './draft'
+
+type DraftRow = {
+  id: string
+  title: string
+  targetFormat: string
+  doc: string
+  updatedAt: Date
+}
+
+const summaryColumns = { id: true, title: true, targetFormat: true, updatedAt: true } as const
+
+export async function createDraftRecord(newDraft: NewDraft, doc: EditorDocument): Promise<Draft> {
+  const row = await prisma.draft.create({
+    data: {
+      title: newDraft.title,
+      targetFormat: newDraft.targetFormat,
+      doc: JSON.stringify(doc),
+    },
+  })
+
+  return toDraft(row)
+}
+
+export async function getDraftsByLastChange(): Promise<DraftSummary[]> {
+  const rows = await prisma.draft.findMany({
+    select: summaryColumns,
+    // Die Kennung entscheidet bei gleicher Änderungszeit; sonst hinge die Reihenfolge
+    // gleich alter Drafts an der Einfügereihenfolge der Datenbank.
+    orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }],
+  })
+
+  return rows.map(toDraftSummary)
+}
+
+export async function getDraftById(id: string): Promise<Draft | null> {
+  const row = await prisma.draft.findUnique({ where: { id } })
+
+  return row ? toDraft(row) : null
+}
+
+function toDraft(row: DraftRow): Draft {
+  return { ...toDraftSummary(row), doc: editorDocumentSchema.parse(JSON.parse(row.doc)) }
+}
+
+function toDraftSummary(row: Omit<DraftRow, 'doc'>): DraftSummary {
+  return {
+    id: row.id,
+    title: row.title,
+    targetFormat: targetFormatSchema.parse(row.targetFormat),
+    updatedAt: row.updatedAt,
+  }
+}
