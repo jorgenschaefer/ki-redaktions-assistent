@@ -1,0 +1,79 @@
+@import "tailwindcss";
+
+/* Gestaltungssprache „Korrekturfahne": Papierton, Serifen-Lesespalte,
+   klassische Korrekturfarben. Der Diff ist die Metapher, nicht bloß eine Einfärbung. */
+@theme {
+  --color-paper: #f7f3ec;
+  --color-paper-raised: #fffdf8;
+  --color-paper-sunken: #efe9df;
+
+  --color-ink: #191512;
+  --color-ink-soft: #4a423b;
+  --color-muted: #8b8177;
+
+  --color-rule: #ddd4c6;
+  --color-rule-strong: #cabfad;
+
+  --color-deletion: #a8231f;
+  --color-deletion-tint: #a8231f14;
+  --color-insertion: #1c5a96;
+  --color-insertion-tint: #1c5a9612;
+  --color-anchor: #c99a2e;
+  --color-anchor-tint: #e8b93a2e;
+  --color-stale: #8a6a1c;
+  --color-stale-tint: #e8b93a24;
+  --color-stale-rule: #d9ae3a59;
+
+  --font-serif: var(--font-newsreader), Georgia, serif;
+  --font-sans: var(--font-instrument-sans), system-ui, sans-serif;
+
+  --text-reading: 18.5px;
+  --text-reading--line-height: 1.62;
+
+  /* Bedienung: die Stufen, die der Entwurf tatsächlich benutzt — damit spätere Flächen
+     nicht jede für sich eine eigene Pixelzahl erfinden. */
+  --text-label: 11px;
+  --text-label--line-height: 1.4;
+  --text-control: 12.5px;
+  --text-control--line-height: 1.4;
+  --text-note: 13px;
+  --text-note--line-height: 1.5;
+
+  --container-reading: 63ch;
+  --container-sidebar: 372px;
+
+  --radius-control: 5px;
+  --radius-card: 8px;
+
+  --shadow-card: 0 1px 2px #0000000a;
+  --shadow-lifted: 0 3px 10px #0000000f;
+}
+
+@layer base {
+  body {
+    background-image:
+      radial-gradient(circle at 18% 12%, #ffffff9c 0%, transparent 55%),
+      radial-gradient(circle at 88% 84%, #e6dcca6b 0%, transparent 50%);
+  }
+
+  /* Papierkorn: liegt über allem, nimmt keine Zeigerereignisse an. */
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: 99;
+    pointer-events: none;
+    opacity: 0.35;
+    mix-blend-mode: multiply;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)' opacity='.5'/%3E%3C/svg%3E");
+  }
+
+  /* Tiptaps Platzhalter setzt nur ein Datenattribut; sichtbar wird er erst hier. */
+  .ProseMirror p.is-editor-empty:first-child::before {
+    content: attr(data-placeholder);
+    float: left;
+    height: 0;
+    pointer-events: none;
+    color: var(--color-muted);
+  }
+}

@@ -1,0 +1,10 @@
+// Datenmodell folgt mit der Draft-Verwaltung.
+// Die Verbindung steht in prisma.config.ts — Prisma 7 kennt kein `url` mehr im Schema.
+datasource db {
+  provider = "sqlite"
+}
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}

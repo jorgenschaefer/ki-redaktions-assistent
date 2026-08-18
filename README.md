@@ -2,16 +2,24 @@
 
 Ein Werkzeug, um kurze deutschsprachige Content-Drafts zu Stadtgrün, Straßenbäumen, Parks und Gärten gemeinsam mit einer KI zu schreiben. Man schreibt selbst, markiert eine Stelle, sagt der KI was daran stört — und bekommt gezielte, begründete Änderungsvorschläge, die als Diff im Text sichtbar sind und einzeln angenommen oder verworfen werden.
 
-> **Status: Entwurfsphase.** Das Repository enthält die Spezifikation der ersten Ausbaustufe und die tragenden Architekturentscheidungen, noch keinen lauffähigen Code.
+> **Status: im Bau.** Das Gerüst steht — Spezifikation, Architekturentscheidungen, Gestaltungssprache und ein grüner Testlauf. Die Fachfunktionen der ersten Ausbaustufe entstehen gerade.
 
 ## Setup
 
-_Wird mit der Implementierung ergänzt._ Vorgesehen ist:
+Vorausgesetzt ist Node.js 20.19 oder neuer. Sonst nichts — kein Docker, keine Datenbankinstallation, keine Umgebungsvariable:
 
 ```bash
 npm install
-npx prisma migrate dev   # legt die SQLite-Datei an und spielt die Demo-Inhalte ein
+npx prisma migrate dev   # legt die SQLite-Datei an und führt die Migrationen aus
 npm run dev
+```
+
+Die Datenbank ist eine Datei unter `prisma/dev.db`; ihr Pfad steht fest in `prisma.config.ts` und wird nicht aus der Umgebung gelesen. Der Entwicklungsserver läuft danach auf <http://localhost:3000>.
+
+Alle Prüfungen auf einmal — Typen, Linter, Tests:
+
+```bash
+npm run check
 ```
 
 Für die erste Ausbaustufe wird **kein API-Key gebraucht** — sie enthält keine KI. Ab der zweiten gehört er in `.env.local` (nicht versioniert):
