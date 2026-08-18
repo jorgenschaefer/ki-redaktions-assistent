@@ -1,0 +1,55 @@
+# Abhängigkeiten
+/node_modules
+/.pnp
+.pnp.*
+.yarn/*
+!.yarn/patches
+!.yarn/plugins
+!.yarn/releases
+!.yarn/versions
+
+# Next.js
+/.next/
+/out/
+/build
+next-env.d.ts
+
+# Tests und Werkzeuge
+/coverage
+/playwright-report/
+/test-results/
+/blob-report/
+/.playwright/
+*.tsbuildinfo
+.eslintcache
+
+# Prisma / SQLite — die Datenbank wird lokal per Migration erzeugt
+/prisma/*.db
+/prisma/*.db-journal
+/prisma/*.sqlite
+/prisma/*.sqlite3
+*.db-shm
+*.db-wal
+
+# Umgebung — enthält den API-Key, gehört nie ins Repository
+.env
+.env.*
+!.env.example
+
+# Betriebssystem und Editor
+.DS_Store
+Thumbs.db
+*.swp
+.idea/
+.vscode/*
+!.vscode/extensions.json
+
+# Logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
+
+# Vercel
+.vercel
