@@ -1,0 +1,456 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Richtung A — Korrekturfahne</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,300..700;1,6..72,300..600&family=Instrument+Sans:ital,wght@0,400..700;1,400..600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --paper:#f7f3ec;
+  --paper-2:#fffdf8;
+  --paper-3:#efe9df;
+  --ink:#191512;
+  --ink-2:#4a423b;
+  --muted:#8b8177;
+  --rule:#ddd4c6;
+  --rule-2:#cabfad;
+  --del:#a8231f;
+  --del-bg:#a8231f14;
+  --ins:#1c5a96;
+  --ins-bg:#1c5a9612;
+  --anchor:#c99a2e;
+  --anchor-bg:#e8b93a2e;
+  --stale:#8a6a1c;
+  --serif:"Newsreader",Georgia,serif;
+  --sans:"Instrument Sans",system-ui,sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{
+  background:var(--paper);
+  color:var(--ink);
+  font-family:var(--sans);
+  font-size:14px;
+  -webkit-font-smoothing:antialiased;
+  background-image:
+    radial-gradient(circle at 18% 12%, #ffffff9c 0%, transparent 55%),
+    radial-gradient(circle at 88% 84%, #e6dcca6b 0%, transparent 50%);
+}
+/* faint paper grain */
+body::before{
+  content:"";position:fixed;inset:0;pointer-events:none;z-index:99;opacity:.35;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)' opacity='.5'/%3E%3C/svg%3E");
+  mix-blend-mode:multiply;
+}
+
+.shell{display:grid;grid-template-rows:auto 1fr;height:100vh}
+
+/* ─── Kopfzeile ─────────────────────────────────────────── */
+header{
+  display:flex;align-items:center;gap:20px;
+  padding:0 26px;height:60px;
+  border-bottom:1px solid var(--rule);
+  background:linear-gradient(#fffdf8,#faf6ef);
+}
+.back{
+  display:flex;align-items:center;gap:7px;color:var(--muted);
+  text-decoration:none;font-size:12.5px;letter-spacing:.01em;
+  padding:5px 9px 5px 6px;border-radius:5px;transition:.15s;
+}
+.back:hover{color:var(--ink);background:#0000000a}
+.titlewrap{display:flex;align-items:baseline;gap:12px;min-width:0}
+.title{
+  font-family:var(--serif);font-size:19px;font-weight:500;letter-spacing:-.012em;
+  border:0;background:transparent;color:var(--ink);padding:4px 8px;margin-left:-8px;
+  border-radius:5px;width:26ch;transition:.15s;
+}
+.title:hover{background:#00000008;box-shadow:inset 0 0 0 1px var(--rule)}
+.title:focus{outline:0;background:var(--paper-2);box-shadow:inset 0 0 0 1px var(--rule-2)}
+.badge{
+  font-size:10.5px;font-weight:600;letter-spacing:.07em;text-transform:uppercase;
+  color:var(--ink-2);border:1px solid var(--rule-2);border-radius:3px;
+  padding:3px 7px;background:#fff9;white-space:nowrap;
+}
+.hspacer{flex:1}
+.meta{display:flex;align-items:center;gap:18px;font-size:12px;color:var(--muted)}
+.count{font-variant-numeric:tabular-nums;letter-spacing:.01em}
+.count b{color:var(--ink-2);font-weight:600}
+.saved{display:flex;align-items:center;gap:6px}
+.dot{width:6px;height:6px;border-radius:50%;background:#3f8f5a;box-shadow:0 0 0 3px #3f8f5a26}
+
+/* ─── Arbeitsfläche ─────────────────────────────────────── */
+.work{display:grid;grid-template-columns:minmax(0,1fr) 372px;overflow:hidden}
+
+/* ─── Editor ────────────────────────────────────────────── */
+.editor{display:grid;grid-template-rows:auto 1fr;overflow:hidden;border-right:1px solid var(--rule)}
+.toolbar{
+  display:flex;align-items:center;gap:6px;padding:9px 26px;
+  border-bottom:1px solid var(--rule);background:#fdfaf5cc;backdrop-filter:blur(6px);
+}
+.tb{
+  height:29px;min-width:29px;padding:0 9px;border:1px solid transparent;background:transparent;
+  border-radius:5px;color:var(--ink-2);font-family:var(--sans);font-size:13px;font-weight:500;
+  cursor:pointer;transition:.14s;display:inline-flex;align-items:center;justify-content:center;
+}
+.tb:hover:not(:disabled){background:#00000009;border-color:var(--rule)}
+.tb:disabled{opacity:.32;cursor:not-allowed}
+.tb.serif{font-family:var(--serif);font-size:15px}
+.tb.ital{font-style:italic}
+.tbsep{width:1px;height:19px;background:var(--rule);margin:0 5px}
+
+/* Modus-Umschalter */
+.modes{
+  display:flex;padding:2.5px;background:var(--paper-3);border-radius:7px;
+  border:1px solid var(--rule);position:relative;
+}
+.mode{
+  position:relative;z-index:1;display:flex;align-items:center;gap:6px;
+  padding:5px 12px;border:0;background:transparent;border-radius:5px;cursor:pointer;
+  font-family:var(--sans);font-size:12.5px;font-weight:600;letter-spacing:.005em;
+  color:var(--muted);transition:.16s;
+}
+.mode[aria-pressed="true"]{
+  background:var(--paper-2);color:var(--ink);
+  box-shadow:0 1px 2px #0000001f, 0 0 0 1px #0000000f;
+}
+.mode svg{width:13px;height:13px}
+
+.hint{
+  margin-left:auto;display:flex;align-items:center;gap:7px;
+  font-size:11.5px;color:var(--stale);background:#e8b93a1f;
+  border:1px solid #d9ae3a4d;border-radius:5px;padding:4px 9px;
+}
+.hint svg{width:12px;height:12px;flex:none}
+
+.canvas{overflow-y:auto;padding:44px 26px 120px}
+.page{
+  max-width:63ch;margin:0 auto;
+  font-family:var(--serif);font-size:18.5px;line-height:1.62;color:var(--ink);
+  font-weight:380;
+}
+.page h2{
+  font-family:var(--serif);font-size:25px;font-weight:600;letter-spacing:-.018em;
+  line-height:1.25;margin:0 0 18px;
+}
+.page h3{font-family:var(--serif);font-size:20px;font-weight:600;margin:30px 0 10px}
+.page p{margin:0 0 17px}
+.page ul{margin:0 0 17px;padding-left:1.15em}
+.page li{margin-bottom:5px}
+.page p:last-child{margin-bottom:0}
+
+/* Diff im Text — semantisch <del>/<ins> */
+del{
+  text-decoration:line-through;text-decoration-color:var(--del);text-decoration-thickness:1.5px;
+  color:var(--del);background:var(--del-bg);border-radius:2px;padding:0 1px;
+  cursor:pointer;
+}
+ins{
+  text-decoration:underline;text-decoration-color:var(--ins);text-decoration-thickness:1.5px;
+  text-underline-offset:3px;color:var(--ins);background:var(--ins-bg);border-radius:2px;padding:0 1px;
+  cursor:pointer;
+}
+del.on,ins.on{box-shadow:0 0 0 2px #0000000f}
+.anchor{
+  background:var(--anchor-bg);border-bottom:1.5px solid var(--anchor);
+  border-radius:2px 2px 0 0;padding:0 1px;cursor:pointer;
+}
+.blockchg{
+  position:relative;
+  box-shadow:-14px 0 0 -12px var(--ins);
+}
+
+/* ─── Seitenleiste ──────────────────────────────────────── */
+.side{display:grid;grid-template-rows:auto 1fr;overflow:hidden;background:#fdfaf5}
+.sidehead{
+  display:flex;align-items:baseline;gap:9px;padding:14px 20px;
+  border-bottom:1px solid var(--rule);
+}
+.sidehead h2{
+  font-family:var(--sans);font-size:11px;font-weight:700;letter-spacing:.11em;
+  text-transform:uppercase;color:var(--muted);
+}
+.pill{
+  font-size:11px;font-weight:600;color:var(--ink-2);background:var(--paper-3);
+  border-radius:20px;padding:1px 8px;font-variant-numeric:tabular-nums;
+}
+.list{overflow-y:auto;padding:14px 16px 60px;display:flex;flex-direction:column;gap:12px}
+
+.card{
+  background:var(--paper-2);border:1px solid var(--rule);border-radius:8px;
+  box-shadow:0 1px 2px #0000000a;overflow:hidden;transition:.16s;
+  animation:rise .5s cubic-bezier(.2,.7,.3,1) backwards;
+}
+.card:hover{border-color:var(--rule-2);box-shadow:0 3px 10px #0000000f}
+.card.active{border-color:var(--anchor);box-shadow:0 0 0 3px var(--anchor-bg),0 3px 10px #0000000f}
+.card.stale{background:#fdf9ee}
+@keyframes rise{from{opacity:0;transform:translateY(9px)}to{opacity:1;transform:none}}
+.card:nth-child(1){animation-delay:.04s}
+.card:nth-child(2){animation-delay:.10s}
+.card:nth-child(3){animation-delay:.16s}
+.card:nth-child(4){animation-delay:.22s}
+
+.ctop{display:flex;align-items:center;gap:8px;padding:11px 13px 0}
+.kind{
+  font-size:10px;font-weight:700;letter-spacing:.085em;text-transform:uppercase;
+  padding:2.5px 6px;border-radius:3px;
+}
+.kind.ersetzen{color:var(--ins);background:var(--ins-bg);box-shadow:inset 0 0 0 1px #1c5a9630}
+.kind.loeschen{color:var(--del);background:var(--del-bg);box-shadow:inset 0 0 0 1px #a8231f30}
+.kind.block{color:#4a6b2f;background:#4a6b2f14;box-shadow:inset 0 0 0 1px #4a6b2f30}
+.kind.komm{color:var(--stale);background:#c99a2e1f;box-shadow:inset 0 0 0 1px #c99a2e40}
+.ctime{margin-left:auto;font-size:11px;color:var(--muted)}
+
+.quote{
+  font-family:var(--serif);font-size:13.5px;font-style:italic;color:var(--muted);
+  padding:8px 13px 0;line-height:1.4;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+}
+.quote::before{content:"„"}
+.quote::after{content:"“"}
+
+.diff{
+  margin:10px 13px;padding:9px 11px;border-radius:6px;
+  background:var(--paper);border:1px solid var(--rule);
+  font-family:var(--serif);font-size:15px;line-height:1.5;
+}
+.diff .row{display:flex;gap:8px;align-items:baseline}
+.diff .row + .row{margin-top:4px}
+.sign{
+  font-family:var(--sans);font-size:11px;font-weight:700;width:11px;flex:none;
+  text-align:center;line-height:1.6;
+}
+.sign.minus{color:var(--del)}
+.sign.plus{color:var(--ins)}
+
+.reason{
+  padding:0 13px 11px;font-size:13px;line-height:1.5;color:var(--ink-2);
+}
+.msg{padding:2px 13px 11px;display:flex;gap:9px}
+.avatar{
+  width:23px;height:23px;border-radius:50%;flex:none;margin-top:1px;
+  background:linear-gradient(150deg,#c99a2e,#a3761a);color:#fff;
+  font-size:10.5px;font-weight:700;display:grid;place-items:center;letter-spacing:.02em;
+}
+.msg .body{font-size:13px;line-height:1.5;color:var(--ink-2)}
+.msg .who{font-weight:600;color:var(--ink);font-size:12.5px;display:block;margin-bottom:1px}
+
+.warn{
+  display:flex;align-items:flex-start;gap:8px;margin:0 13px 11px;
+  padding:8px 10px;border-radius:6px;
+  background:#e8b93a24;border:1px solid #d9ae3a59;
+  font-size:12.5px;line-height:1.45;color:#6d5410;
+}
+.warn svg{width:14px;height:14px;flex:none;margin-top:1px}
+.warn b{font-weight:700}
+
+.actions{
+  display:flex;align-items:center;gap:7px;padding:10px 13px;
+  border-top:1px solid var(--rule);background:#0000000404;
+}
+.btn{
+  font-family:var(--sans);font-size:12.5px;font-weight:600;letter-spacing:.005em;
+  padding:6px 13px;border-radius:6px;cursor:pointer;border:1px solid var(--rule-2);
+  background:var(--paper-2);color:var(--ink-2);transition:.14s;
+}
+.btn:hover:not(:disabled){background:#fff;border-color:var(--muted);color:var(--ink)}
+.btn.primary{background:var(--ink);border-color:var(--ink);color:#fdfaf5}
+.btn.primary:hover{background:#000}
+.btn:disabled{opacity:.36;cursor:not-allowed}
+.btn.ghost{border-color:transparent;background:transparent;color:var(--muted)}
+.btn.ghost:hover{background:#00000008;color:var(--ink-2)}
+.aspacer{flex:1}
+
+.reply{
+  display:flex;gap:8px;padding:9px 13px;border-top:1px solid var(--rule);
+}
+.reply input{
+  flex:1;border:1px solid var(--rule);border-radius:6px;background:var(--paper);
+  padding:6px 10px;font-family:var(--sans);font-size:12.5px;color:var(--ink);
+}
+.reply input::placeholder{color:var(--muted)}
+.reply input:focus{outline:0;border-color:var(--rule-2);background:#fff}
+
+/* Fußnote des Mockups */
+.tag{
+  position:fixed;left:14px;bottom:12px;z-index:100;
+  font-size:10.5px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;
+  color:var(--muted);background:#fffdf8cc;border:1px solid var(--rule);
+  border-radius:4px;padding:4px 9px;backdrop-filter:blur(4px);
+}
+</style>
+</head>
+<body>
+<div class="shell">
+
+  <header>
+    <a class="back" href="#">
+      <svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3.5 5.5 8l4.5 4.5"/></svg>
+      Alle Drafts
+    </a>
+    <div class="titlewrap">
+      <input class="title" value="Stadtbäume — warum jetzt" spellcheck="false">
+      <span class="badge">LinkedIn-Post</span>
+    </div>
+    <div class="hspacer"></div>
+    <div class="meta">
+      <span class="count"><b>1.284</b> / 3.000 Zeichen</span>
+      <span class="saved"><span class="dot"></span> Gespeichert</span>
+    </div>
+  </header>
+
+  <div class="work">
+
+    <!-- ── Editor ───────────────────────────────────────── -->
+    <section class="editor">
+      <div class="toolbar">
+        <button class="tb serif" disabled title="Im Vorschlagen-Modus nicht verfügbar"><b>F</b></button>
+        <button class="tb serif ital" disabled title="Im Vorschlagen-Modus nicht verfügbar">K</button>
+        <span class="tbsep"></span>
+        <button class="tb">H2</button>
+        <button class="tb">H3</button>
+        <button class="tb" disabled title="Im Vorschlagen-Modus nicht verfügbar">
+          <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M6 4h7M6 8h7M6 12h7"/><circle cx="3" cy="4" r="1" fill="currentColor" stroke="none"/><circle cx="3" cy="8" r="1" fill="currentColor" stroke="none"/><circle cx="3" cy="12" r="1" fill="currentColor" stroke="none"/></svg>
+        </button>
+        <span class="tbsep"></span>
+        <div class="modes">
+          <button class="mode" aria-pressed="false">Bearbeiten</button>
+          <button class="mode" aria-pressed="true">
+            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M11.5 2.5 13.5 4.5 5.5 12.5 2.5 13.5 3.5 10.5z"/></svg>
+            Vorschlagen
+          </button>
+        </div>
+        <div class="hint">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="8" cy="8" r="6.2"/><path d="M8 5v3.5M8 11h.01"/></svg>
+          Absatzumbruch, Zeichenformat und Aufzählung sind im Vorschlagen-Modus gesperrt
+        </div>
+      </div>
+
+      <div class="canvas">
+        <article class="page">
+          <h2>Schatten ist kein Nischenthema mehr</h2>
+
+          <p>Seit dem letzten Sommer steht fest, dass die Stadt mehr Bäume braucht — offen ist,
+          wie schnell <del class="on">die Verwaltung</del><ins class="on">das Grünflächenamt</ins>
+          sie tatsächlich pflanzt. In den Planungen vieler Städte steht das</p>
+
+          <p>Das ist nachvollziehbar und trotzdem riskant. <span class="anchor">Der Schatten</span> — ein Argument, das im
+          Tagesgeschäft regelmäßig untergeht, weil es sich erst im Ernstfall auszahlt.</p>
+
+          <p>Drei Punkte, die ich in Gesprächen immer wieder höre:</p>
+
+          <ul>
+            <li>Die Bäume sind da, das Wasser im Sommer nicht.</li>
+            <li>Niemand weiß genau, welche Straßen zuerst dran sind<del>.</del><ins>, und die
+            Priorisierung liegt zwischen Gartenamt und Bauamt fest.</ins></li>
+            <li>Die Kosten stehen im Haushalt, das Personal nicht.</li>
+          </ul>
+
+          <h3 class="blockchg">Was ich mir für 2027 wünsche</h3>
+
+          <p>Weniger Pilotprojekte, mehr Bäume. Wer heute plant, sollte das Pflanzen
+          nicht als eigenes Vorhaben führen, sondern als Teil jeder.</p>
+        </article>
+      </div>
+    </section>
+
+    <!-- ── Seitenleiste ─────────────────────────────────── -->
+    <aside class="side">
+      <div class="sidehead">
+        <h2>Threads</h2>
+        <span class="pill">4</span>
+      </div>
+
+      <div class="list">
+
+        <!-- Vorschlag: ersetzen -->
+        <div class="card active">
+          <div class="ctop">
+            <span class="kind ersetzen">Ersetzen</span>
+            <span class="ctime">gerade eben</span>
+          </div>
+          <div class="quote">die Verwaltung</div>
+          <div class="diff">
+            <div class="row"><span class="sign minus">−</span><del>die Verwaltung</del></div>
+            <div class="row"><span class="sign plus">+</span><ins>das Grünflächenamt</ins></div>
+          </div>
+          <div class="actions">
+            <button class="btn primary">Übernehmen</button>
+            <button class="btn">Verwerfen</button>
+            <span class="aspacer"></span>
+            <button class="btn ghost">Antworten</button>
+          </div>
+        </div>
+
+        <!-- Vorschlag: veraltet -->
+        <div class="card stale">
+          <div class="ctop">
+            <span class="kind ersetzen">Ersetzen</span>
+            <span class="ctime">vor 6 Min.</span>
+          </div>
+          <div class="quote">Die Kosten stehen im Haushalt</div>
+          <div class="diff">
+            <div class="row"><span class="sign minus">−</span><del>Die Kosten stehen im Haushalt</del></div>
+            <div class="row"><span class="sign plus">+</span><ins>Die Kosten sind bewilligt</ins></div>
+          </div>
+          <div class="warn">
+            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2.2 15 14H1z"/><path d="M8 6.4v3.2M8 11.9h.01"/></svg>
+            <span><b>Text geändert.</b> Der Wortlaut unter diesem Vorschlag stimmt nicht mehr mit dem
+            überein, auf den er sich bezieht. Er kann nur noch verworfen werden.</span>
+          </div>
+          <div class="actions">
+            <button class="btn primary" disabled>Übernehmen</button>
+            <button class="btn">Verwerfen</button>
+          </div>
+        </div>
+
+        <!-- Kommentar-Thread -->
+        <div class="card">
+          <div class="ctop">
+            <span class="kind komm">Kommentar</span>
+            <span class="ctime">vor 12 Min.</span>
+          </div>
+          <div class="quote">Der Schatten im Hochsommer ist der Grund…</div>
+          <div class="msg">
+            <span class="avatar">JS</span>
+            <span class="body">
+              <span class="who">Jörgen</span>
+              Das ist der stärkste Satz im ganzen Post — der gehört nach oben, nicht in den zweiten Absatz.
+            </span>
+          </div>
+          <div class="reply">
+            <input placeholder="Antworten …">
+            <button class="btn">Senden</button>
+          </div>
+        </div>
+
+        <!-- Vorschlag: Blockart -->
+        <div class="card">
+          <div class="ctop">
+            <span class="kind block">Blockart</span>
+            <span class="ctime">vor 14 Min.</span>
+          </div>
+          <div class="quote">Was ich mir für 2027 wünsche</div>
+          <div class="diff">
+            <div class="row"><span class="sign minus">−</span><del>Absatz</del></div>
+            <div class="row"><span class="sign plus">+</span><ins>Überschrift 3</ins></div>
+          </div>
+          <div class="actions">
+            <button class="btn primary">Übernehmen</button>
+            <button class="btn">Verwerfen</button>
+            <span class="aspacer"></span>
+            <button class="btn ghost">Erledigt</button>
+          </div>
+        </div>
+
+      </div>
+    </aside>
+
+  </div>
+</div>
+
+<div class="tag">Richtung A — Korrekturfahne</div>
+</body>
+</html>
