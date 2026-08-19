@@ -6,29 +6,25 @@ Ein Eintrag hier ist nicht abgelehnt, sondern vertagt. `/discovery` liest diese 
 
 ---
 
-## Fest eingeplant
+## Zurückgestellt ohne Zieltermin
 
-### Quellen- und Metadaten-Bereich → Spec 003
+### Quellen als eigene Entität
 
-**Problem:** Der Nutzer braucht einen Ort für Quellen und Metadaten als Pflicht. Wer über Stadtbäume oder Parkpflege schreibt, hat Zahlen und Aussagen, die belegt werden müssen — ohne Ablage dafür bleiben sie im Kopf oder im Text.
+**Problem:** Der Nutzer braucht einen Ort für Quellen und Metadaten. Die MVP-Spec erfüllt das mit der Thread-Seitenleiste: ein Thread, in dem nur der Redakteur geschrieben hat, **ist** eine an den Text geheftete Quellenangabe. Was fehlt, ist Struktur — Titel, URL und Notiz als Felder statt als Fließtext, und damit die Möglichkeit, Quellen zu listen, zu sortieren oder der KI gebündelt mitzugeben.
 
-**Warum vertagt:** Vollständig unabhängig vom Kern. Der Edit-Mechanismus muss dafür nicht angefasst werden, und der Kern geht vor.
+**Warum vertagt:** Die Anforderung ist von der Seitenleiste erfüllt; eine eigene Entität ist Ausbau, nicht Erfüllung. Vollständig unabhängig vom Kern, den die Aufgabenstellung höher bewertet.
 
 **Würde berühren:** Eine zweite Fläche neben der Thread-Seitenleiste (Tab oder aufklappbarer Bereich); neue Entität `Source` am `Draft`-Aggregat; Erweiterung des KI-Kontexts um die hinterlegten Quellen; ggf. Verknüpfung einzelner Quellen mit Textstellen.
 
 **Offene Frage für die Discovery:** Ist eine Quelle nur ein Eintrag (Titel + URL + Notiz), oder ist sie an eine Textstelle verankert wie ein Thread? Letzteres wäre eine dritte Nutzung derselben Range-Mechanik.
 
-### Self-Check der KI → Spec 004
+### Self-Check der KI
 
 **Problem:** Die KI kann Vorschläge liefern, die formal unbrauchbar sind: `ae`/`oe`/`ue` statt echter Umlaute, LinkedIn-Posts über 3.000 Zeichen, erfundene Zahlen, unbelegte Tatsachenbehauptungen, schlechter deutscher Stil.
 
 **Warum vertagt:** Bewusst nur eine Erweiterung; der Kern geht vor.
 
-**Würde berühren:** Eine Prüfstufe zwischen Modellantwort und Anlegen der Suggestions; neuer Suggestion-Status oder ein Warnhinweis an der Vorschlagszeile; sichtbare Meldung, wenn eine Anforderung nicht erfüllbar ist, statt stillschweigender Übernahme. Der Zeichenzähler aus US-19 (Spec 001) ist heute reine Anzeige — hier würde daraus Durchsetzung.
-
----
-
-## Zurückgestellt ohne Zieltermin
+**Würde berühren:** Eine Prüfstufe zwischen Modellantwort und Anlegen der Suggestions; neuer Suggestion-Status oder ein Warnhinweis an der Vorschlagszeile; sichtbare Meldung, wenn eine Anforderung nicht erfüllbar ist, statt stillschweigender Übernahme. Setzt den Zeichenzähler voraus, der ebenfalls hier liegt.
 
 ### Entprelltes Autospeichern
 
@@ -40,55 +36,62 @@ schlösse die Lücke.
 
 **Warum vertagt:** Die Auslöser decken jeden realistischen Weg aus der Seite ab;
 was bleibt, ist der Absturz. Der teure Teil ist nicht das Entprellen selbst,
-sondern seine Wechselwirkung mit dem Vorschlagsmodell: C-14 verlangt, dass ein
+sondern seine Wechselwirkung mit dem Vorschlagsmodell: die Anforderung war, dass ein
 zwischenzeitliches Speichern **weder die Gruppierung von Vorschlägen noch den
 festgehaltenen Wortlaut** verändert, und das ist mit gefälschten Zeitgebern zu
 prüfen. Dieselbe Eingabefolge muss mit und ohne Speichern dasselbe ergeben.
 
-**Würde berühren:** Den Schreibweg des Editors, C-14, und die Tests, die
+**Würde berühren:** Den Schreibweg des Editors, US-2 der MVP-Spec, und die Tests, die
 Speichern gegen Vorschlagsgruppierung stellen. Nicht das Datenmodell — die
 Speicheroperation selbst gibt es bereits.
 
-### Entprelltes Autospeichern
+### Vorschlagen-Modus für den Menschen
 
-**Problem:** Gespeichert wird beim Verlassen des Feldes, bei `visibilitychange`,
-bei `beforeunload` und vor jedem KI-Aufruf. Wer tippt und dabei den Browser
-verliert — Absturz, Stromausfall, geschlossener Laptop ohne sauberes Entladen —
-verliert den angefangenen Absatz. Ein entprelltes Speichern während des Tippens
-schlösse die Lücke.
+**Problem:** Vorschläge kommen ausschließlich von der KI. Ein Redakteur, der einem Kollegen eine Änderung vorschlagen will statt sie anzuwenden — der Suggesting-Modus aus Google Docs — kann das nicht.
 
-**Warum vertagt:** Die Auslöser decken jeden realistischen Weg aus der Seite ab;
-was bleibt, ist der Absturz. Der teure Teil ist nicht das Entprellen selbst,
-sondern seine Wechselwirkung mit dem Vorschlagsmodell: C-14 verlangt, dass ein
-zwischenzeitliches Speichern **weder die Gruppierung von Vorschlägen noch den
-festgehaltenen Wortlaut** verändert, und das ist mit gefälschten Zeitgebern zu
-prüfen. Dieselbe Eingabefolge muss mit und ohne Speichern dasselbe ergeben.
+**Warum vertagt:** Er war in der abgelösten Spec 001 der einzige Erzeuger von Vorschlägen und dort unverzichtbar; sobald die KI dieselben Kommandos aufruft, ist er Komfort. Unter der Abgabefrist gestrichen, weil er einen Modus-Umschalter, ein eingabeabfangendes Plugin und die Ablehnung bei zwei berührten Vorschlägen gekostet hätte, ohne ein Pflichtmerkmal der Aufgabenstellung zu erfüllen.
 
-**Würde berühren:** Den Schreibweg des Editors, C-14, und die Tests, die
-Speichern gegen Vorschlagsgruppierung stellen. Nicht das Datenmodell — die
-Speicheroperation selbst gibt es bereits.
+**Würde berühren:** Eine Segmentsteuerung „Bearbeiten | Vorschlagen" in der Werkzeugleiste; ein Plugin, das Tasten- und Eingabeereignisse auf `suggestInsertText`/`suggestDeleteRange`/`suggestReplaceRange` abbildet; gesperrte Schaltflächen für Absatzumbruch, Zeichenformat und Aufzählung; eine Ablehnung, wenn eine Eingabe zwei offene Vorschläge berührt. **Nicht** die Kommandos selbst — die stehen und werden ohne Browser geprüft.
 
-### Blockart vorschlagen — `blockTypeChange` liegt gebaut, aber ungenutzt
+### Zeichenzähler gegen das Zielformat
 
-**Problem:** Ticket 04 hat die vierte Auszeichnung vollständig gebaut: das
-`blockTypeChange`-Attribut mit Ausgangs- und Zielblockart, seine Behandlung im
-Marken-Plugin und seinen Zweig in der C-5-Prüffunktion. Die MVP-Spec erzeugt es
-nirgends — die KI schlägt nur Textänderungen vor, und der Vorschlagen-Modus, in
-dem ein Mensch eine Blockart vorgeschlagen hätte, entfällt.
+**Problem:** Ein LinkedIn-Post hat 3.000 Zeichen. Nichts zeigt an, wie weit der Draft davon entfernt ist, und `committedText` — die Projektion ohne offene Einfügungen — entsteht bereits, wird aber nirgends angezeigt.
 
-**Warum vertagt:** Eine Blockart-Änderung ist der einzige Vorschlag, der sich
-nicht als Zitat und Ersatz ausdrücken lässt; sie bräuchte einen zweiten
-Antwortweg im KI-Adapter, eine eigene Darstellung im Text und eine eigene Karte.
-Das ist unter der Frist nicht bezahlbar, und die Aufgabenstellung fragt nicht danach.
+**Warum vertagt:** Reine Anzeige, kein Mechanismus. Unter der Frist gegen Vorführbarkeit des Kerns eingetauscht. Billig nachzurüsten, weil die Projektion steht.
 
-**Würde berühren:** Den Adapter (ein zweiter Antworttyp neben Zitat/Ersatz), die
-Diff-Darstellung (eine Blockart-Änderung hat keinen durchgestrichenen Text), die
-Karte in der Seitenleiste. **Nicht** das Schema, das Plugin oder die Invarianten —
-die stehen schon.
+**Würde berühren:** Den Kopfbereich der Editor-Seite; ein Limit je Zielformat. Voraussetzung für den Self-Check, der aus der Anzeige eine Durchsetzung machen würde.
 
-**Bewusst gebaut, bevor es gebraucht wird.** Die MVP-Spec hält das fest, damit
-`/trace` es nicht als Wildwuchs meldet. Wer es wiederbelebt, findet die
-Mechanik samt Tests vor.
+### Threads erledigen und wieder öffnen
+
+**Problem:** Ein Thread kann nur gelöscht werden. Wer den Gesprächsverlauf behalten, die Karte aber loswerden will, hat keine Wahl — die Seitenleiste wächst monoton.
+
+**Warum vertagt:** Erledigen ist ein Flag und ein Filter, aber Wiederöffnen wirft die Frage auf, was mit den beim Erledigen verworfenen Vorschlägen geschieht; die abgelöste Spec 001 musste die Asymmetrie „Wiederöffnen stellt nichts wieder her" ausdrücklich als Einschränkung führen. Löschen ist ehrlicher und kostet nichts.
+
+**Würde berühren:** `Thread.resolved`; einen Abschnitt „Erledigte anzeigen" in der Seitenleiste; die Regel, was Erledigen mit offenen Vorschlägen tut.
+
+### Ankerloser Dokument-Thread
+
+**Problem:** Jedes Gespräch hängt an einer markierten Stelle. Eine Anweisung zum ganzen Dokument — „kürz das auf LinkedIn-Länge" — braucht deshalb eine Markierung über den ganzen Text, und ein leerer Draft braucht den Umweg über ein einzelnes markiertes Wort (C-18).
+
+**Warum vertagt:** ADR-0004 sieht ihn vor, aber er ist ein zweiter Thread-Typ mit eigener Sortierregel, eigenem leeren Zustand und einer Zitatauflösung über das ganze Dokument statt über einen Anker. Der Umweg über die Markierung liefert dieselbe Wirkung ohne zweiten Weg.
+
+**Würde berühren:** `Thread` ohne `threadAnchor` und ohne `quotedText`; ein angehefteter Platz oben in der Seitenleiste; Zitatauflösung ohne Bereichsgrenze; die Regel, wohin ein Vorschlag ohne Anker gehört.
+
+### Rückgängig nach dem Entscheiden eines Vorschlags
+
+**Problem:** Übernehmen und Verwerfen sind endgültig. Ctrl-Z wirkt auf den Text, holt aber die entschiedene Vorschlagszeile nicht zurück.
+
+**Warum vertagt:** Die Marken kämen über die Undo-Historie von allein zurück — Ticket 04 hat die Ausnahme für Historien-Transaktionen dafür bereits gebaut. Was fehlt, ist die Rücknahme des Statuswechsels an der Zeile daneben, die die Historie nicht mitführt. Das ist eine eigene Mechanik und war unter der Frist nicht bezahlbar.
+
+**Würde berühren:** Eine Kopplung zwischen Undo-Historie und Vorschlagszeilen; die Frage, was ein Rückgängig über mehrere Entscheidungen hinweg bedeutet.
+
+### Erstentwurf über mehrere Absätze
+
+**Problem:** Ein Vorschlag liegt in genau einem Textblock (C-18). „Schreib mir einen Entwurf zu Stadtbäumen" liefert deshalb einen Absatz je Anfrage; einen mehrteiligen Text baut der Redakteur absatzweise zusammen.
+
+**Warum vertagt:** Ein Einfügevorschlag ohne Zitat bräuchte eine zweite Zielregel — wo genau wird eingefügt? — und ein Vorschlag über Absatzgrenzen bräche die Blockgrenzen-Invariante C-4, an der die gesamte Prüfmechanik hängt. Eng verwandt mit „Vorschläge über Absatzgrenzen hinweg".
+
+**Würde berühren:** Eine Strukturoperation im Vorschlagsmodell; die Ankerauflösung ohne Zitat; die Diff-Darstellung über mehrere Blöcke.
 
 ### Automatischer Retry bei nicht zuordenbarem Anker
 
