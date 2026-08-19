@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import { describe, expect, it } from 'vitest'
-import { createEmptyDocument } from './document'
+import { conformingEditorDocumentSchema, createEmptyDocument } from './document'
 import { editorSchema } from './extensions'
 
 describe('leeres Dokument', () => {
@@ -17,5 +17,87 @@ describe('leeres Dokument', () => {
 
     expect(source).toMatch(/editorSchema/)
     expect(source).not.toMatch(/'doc'|"doc"/)
+  })
+})
+
+describe('Dokument auf dem Schreibweg', () => {
+  it('nimmt an, was das geteilte Schema hergibt — samt Auszeichnungen', () => {
+    const marked = {
+      type: 'doc',
+      content: [
+        {
+          type: 'heading',
+          attrs: { blockTypeChange: { suggestionId: 's1', from: 'paragraph', to: 'heading2' } },
+          content: [
+            {
+              type: 'text',
+              marks: [{ type: 'deletion', attrs: { suggestionId: 's2', quotedText: 'Baum' } }],
+              text: 'Baum',
+            },
+          ],
+        },
+      ],
+    }
+
+    expect(conformingEditorDocumentSchema.safeParse(createEmptyDocument()).success).toBe(true)
+    expect(conformingEditorDocumentSchema.safeParse(marked).success).toBe(true)
+  })
+
+  it('weist eine Knotenart zurück, die das Schema nicht kennt', () => {
+    const foreign = { type: 'doc', content: [{ type: 'blockquote' }] }
+
+    const parsed = conformingEditorDocumentSchema.safeParse(foreign)
+
+    expect(parsed.success).toBe(false)
+    expect(parsed.error?.issues[0].message).toBe('Das Dokument passt nicht zum Editor-Schema.')
+  })
+
+  /**
+   * `nodeFromJSON` allein baut auch Kinder, die an dieser Stelle nicht stehen dürfen. Ließe man
+   * sie durch, stürbe nicht dieser Weg, sondern später der Ladeweg.
+   */
+  it('weist einen Inhalt zurück, den das Schema an dieser Stelle nicht zulässt', () => {
+    const misplaced = { type: 'doc', content: [{ type: 'text', text: 'ohne Absatz' }] }
+
+    expect(conformingEditorDocumentSchema.safeParse(misplaced).success).toBe(false)
+  })
+
+  /**
+   * Geprüft wird an einer Projektion: die Grobprüfung reicht jedes unbekannte Feld durch, und
+   * `nodeFromJSON` sieht nur, was es kennt. Zurückgegeben gehört deshalb, was das Schema
+   * daraus macht — sonst stünde in der Spalte, was der Browser geschickt hat, mitsamt
+   * Feldern, die keine Regel je wieder zu Gesicht bekommt.
+   */
+  it('gibt das Dokument in der Gestalt des Schemas zurück, nicht die rohe Nutzlast', () => {
+    const raw = {
+      type: 'doc',
+      unbekannt: 'dazu',
+      content: [
+        {
+          type: 'paragraph',
+          unbekannt: 42,
+          content: [
+            {
+              type: 'text',
+              text: 'Baum',
+              marks: [
+                { type: 'deletion', attrs: { suggestionId: 's1', quotedText: 'Baum', extra: 'y' } },
+              ],
+            },
+          ],
+        },
+      ],
+    }
+
+    const parsed = conformingEditorDocumentSchema.parse(raw)
+
+    expect(parsed).toEqual(editorSchema.nodeFromJSON(raw).toJSON())
+    expect(JSON.stringify(parsed)).not.toContain('unbekannt')
+    expect(JSON.stringify(parsed)).not.toContain('extra')
+  })
+
+  it('weist zurück, was gar kein Dokument ist', () => {
+    expect(conformingEditorDocumentSchema.safeParse({ type: 'paragraph' }).success).toBe(false)
+    expect(conformingEditorDocumentSchema.safeParse('kein Dokument').success).toBe(false)
   })
 })

@@ -68,6 +68,40 @@
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)' opacity='.5'/%3E%3C/svg%3E");
   }
 
+  /* Die Lesespalte des Editors, im Maß des Entwurfs: Serifen, Überschriften in zwei Stufen,
+     Absätze mit Luft dazwischen. Tailwind bringt für Fließtext von sich aus nichts mit. */
+  .ProseMirror h2 {
+    font-size: 25px;
+    font-weight: 600;
+    letter-spacing: -0.018em;
+    line-height: 1.25;
+    margin: 0 0 18px;
+  }
+
+  .ProseMirror h3 {
+    font-size: 20px;
+    font-weight: 600;
+    margin: 30px 0 10px;
+  }
+
+  .ProseMirror p {
+    margin: 0 0 17px;
+  }
+
+  .ProseMirror p:last-child {
+    margin-bottom: 0;
+  }
+
+  .ProseMirror ul {
+    margin: 0 0 17px;
+    padding-left: 1.15em;
+    list-style: disc;
+  }
+
+  .ProseMirror li {
+    margin-bottom: 5px;
+  }
+
   /* Tiptaps Platzhalter setzt nur ein Datenattribut; sichtbar wird er erst hier. */
   .ProseMirror p.is-editor-empty:first-child::before {
     content: attr(data-placeholder);

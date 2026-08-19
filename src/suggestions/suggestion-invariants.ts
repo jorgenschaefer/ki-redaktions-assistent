@@ -10,19 +10,17 @@
  * darf, entscheidet das Kommentieren, nicht der Vorschlag.
  */
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model'
-import { markupIdentityAttributes } from './suggestion-markup'
+import { findMarkupRanges, type DocumentRange } from './suggestion-range'
+import { markupIdentitiesOf, markupIdentityAttributes } from './suggestion-markup'
 import type { BlockTypeChange } from './suggestion-markup'
-
-/** Ein Textstück, das die Marken eines Vorschlags trägt. */
-type MarkedSpan = { from: number; to: number }
 
 export function findSuggestionInvariantViolations(doc: ProseMirrorNode): string[] {
   const blocks = blocksBySuggestion(doc)
-  const spans = [...markedSpansBySuggestion(doc)]
+  const ranges = [...findMarkupRanges(doc, 'suggestionId')]
 
   // Ein über mehrere Blöcke verteilter Vorschlag ist schon gemeldet; sein Bereich reichte
   // über die Blockgrenze und meldete jeden Vorschlag dazwischen ein zweites Mal.
-  const confined = new Map(spans.filter(([suggestionId]) => blocks.get(suggestionId)?.size === 1))
+  const confined = new Map(ranges.filter(([suggestionId]) => blocks.get(suggestionId)?.size === 1))
 
   return [
     ...findDoubleMarkings(doc),
@@ -69,11 +67,8 @@ function findSpreadSuggestions(blocks: Map<string, Set<number>>): string[] {
  * Überschneiden sich zwei Bereiche, liegt die erste Marke des später beginnenden im Bereich
  * des früheren — die Bereiche zu vergleichen genügt deshalb.
  */
-function findOverlappingSuggestions(spansBySuggestion: Map<string, MarkedSpan[]>): string[] {
-  const ranges = [...spansBySuggestion].map(([suggestionId, spans]) => ({
-    suggestionId,
-    ...rangeOf(spans),
-  }))
+function findOverlappingSuggestions(rangesBySuggestion: Map<string, DocumentRange>): string[] {
+  const ranges = [...rangesBySuggestion].map(([suggestionId, range]) => ({ suggestionId, ...range }))
 
   return ranges
     .flatMap((range, index) => ranges.slice(index + 1).map((other) => [range, other] as const))
@@ -82,13 +77,6 @@ function findOverlappingSuggestions(spansBySuggestion: Map<string, MarkedSpan[]>
       ([one, other]) =>
         `Vorschläge ${one.suggestionId} und ${other.suggestionId} überschneiden sich.`,
     )
-}
-
-function rangeOf(spans: MarkedSpan[]): MarkedSpan {
-  return {
-    from: Math.min(...spans.map((span) => span.from)),
-    to: Math.max(...spans.map((span) => span.to)),
-  }
 }
 
 /**
@@ -127,28 +115,13 @@ function blocksBySuggestion(doc: ProseMirrorNode): Map<string, Set<number>> {
     if (blockTypeChange) note(blockTypeChange.suggestionId, position)
 
     block.forEach((child) => {
-      for (const suggestionId of suggestionIdsOf(child)) note(suggestionId, position)
-    })
-  })
-
-  return blocks
-}
-
-/** Die markierten Textstücke, nach Vorschlagskennung gebündelt. */
-function markedSpansBySuggestion(doc: ProseMirrorNode): Map<string, MarkedSpan[]> {
-  const spans = new Map<string, MarkedSpan[]>()
-
-  eachTextblock(doc, (block, position) => {
-    block.forEach((child, offset) => {
-      const from = position + 1 + offset
-      for (const suggestionId of suggestionIdsOf(child)) {
-        const own = spans.get(suggestionId) ?? []
-        spans.set(suggestionId, [...own, { from, to: from + child.nodeSize }])
+      for (const suggestionId of markupIdentitiesOf(child, 'suggestionId')) {
+        note(suggestionId, position)
       }
     })
   })
 
-  return spans
+  return blocks
 }
 
 function eachTextblock(doc: ProseMirrorNode, visit: (block: ProseMirrorNode, position: number) => void) {
@@ -166,12 +139,4 @@ function blockTypeChangeOf(node: ProseMirrorNode): BlockTypeChange | null {
   if (!change?.suggestionId || !change.from || !change.to) return null
 
   return { suggestionId: change.suggestionId, from: change.from, to: change.to }
-}
-
-/** Die Vorschläge, zu denen ein Textstück gehört; kennungslose meldet `findIncompleteMarkup`. */
-function suggestionIdsOf(node: ProseMirrorNode): string[] {
-  return node.marks
-    .filter((mark) => markupIdentityAttributes[mark.type.name] === 'suggestionId')
-    .map((mark) => mark.attrs.suggestionId)
-    .filter((suggestionId): suggestionId is string => typeof suggestionId === 'string')
 }

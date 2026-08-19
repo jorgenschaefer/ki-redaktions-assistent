@@ -12,8 +12,8 @@ import { Fragment, Slice } from '@tiptap/pm/model'
 import type { MarkType, Node as ProseMirrorNode, Schema } from '@tiptap/pm/model'
 import { Plugin, PluginKey } from '@tiptap/pm/state'
 import type { Transaction } from '@tiptap/pm/state'
-import type { Mappable } from '@tiptap/pm/transform'
 import { markupMarkNames } from './suggestion-markup'
+import { mappedTightly, type DocumentRange } from './suggestion-range'
 
 export const suggestionMarkupGuardKey = new PluginKey('suggestionMarkupGuard')
 
@@ -23,8 +23,6 @@ export const suggestionMarkupGuardKey = new PluginKey('suggestionMarkupGuard')
  */
 export const suggestionCommandMeta = 'suggestionCommand'
 
-type DocumentRange = { from: number; to: number }
-
 export function createSuggestionMarkupGuard(): Plugin {
   return new Plugin({
     key: suggestionMarkupGuardKey,
@@ -32,8 +30,12 @@ export function createSuggestionMarkupGuard(): Plugin {
     appendTransaction(transactions, _oldState, newState) {
       const cleanup = newState.tr
       for (const range of insertedRanges(transactions)) removeMarkupIn(cleanup, range)
+      if (cleanup.steps.length === 0) return null
 
-      return cleanup.steps.length > 0 ? cleanup : null
+      // Auch diese Transaktion verantwortet die Auszeichnungen: sie räumt sie ab. Ohne den
+      // Marker sähe der Umbruchschutz einen Blockart-Vorschlag verschwinden und lehnte
+      // ausgerechnet die Bereinigung ab, die ihn gar nicht erst hätte entstehen lassen.
+      return cleanup.setMeta(suggestionCommandMeta, true)
     },
 
     props: {
@@ -106,22 +108,8 @@ function insertedRanges(transactions: readonly Transaction[]): DocumentRange[] {
  * Transaktion wieder ein. Ohne die Ausnahme fräße die Regel oben die Wiederherstellung, und
  * ein übernommener Vorschlag ließe sich nicht zurückholen.
  */
-function setsMarkupItself(transaction: Transaction): boolean {
+export function setsMarkupItself(transaction: Transaction): boolean {
   return transaction.getMeta(suggestionCommandMeta) === true || isHistoryTransaction(transaction)
-}
-
-/**
- * Eng nachgeführt: was eine spätere Änderung unmittelbar an den Rand des Bereichs setzt,
- * gehört nicht mehr dazu. Sonst fräße die Bereinigung genau die Auszeichnungen, die ein
- * befreites Kommando gerade erst daneben gesetzt hat.
- *
- * Ersetzt eine spätere Änderung den Bereich, vertauschen sich seine Grenzen — dann ist der
- * eingefügte Inhalt selbst verschwunden und nichts mehr zu bereinigen.
- */
-function mappedTightly(range: DocumentRange, mapping: Mappable): DocumentRange {
-  const from = mapping.map(range.from, 1)
-
-  return { from, to: Math.max(from, mapping.map(range.to, -1)) }
 }
 
 /**

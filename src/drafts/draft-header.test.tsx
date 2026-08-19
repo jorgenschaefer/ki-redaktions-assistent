@@ -23,13 +23,13 @@ const draft: DraftSummary = {
 
 describe('Kopfbereich der Editor-Seite', () => {
   it('zeigt den Titel in einem Feld', () => {
-    render(<DraftHeader draft={draft} />)
+    render(<DraftHeader draft={draft} saveState="saved" />)
 
     expect(screen.getByLabelText('Titel')).toHaveValue('Baumpflege im Süd-Tor-Beet')
   })
 
   it('nennt das Zielformat, ohne eine Bedienfläche anzubieten, es zu ändern', () => {
-    const { container } = render(<DraftHeader draft={draft} />)
+    const { container } = render(<DraftHeader draft={draft} saveState="saved" />)
 
     expect(screen.getByText('LinkedIn-Post')).toBeInTheDocument()
 
@@ -43,13 +43,36 @@ describe('Kopfbereich der Editor-Seite', () => {
       'Alle Drafts',
       'Titel',
     ])
-    expect(container.querySelector('[role]')).toBeNull()
+    // Was eine Rolle trägt, sagt den Speicherstand an — anfassen lässt es sich nicht.
+    expect([...container.querySelectorAll('[role]')].map((element) => element.getAttribute('role'))).toEqual([
+      'status',
+    ])
   })
 
   it('führt zurück zur Liste', () => {
-    render(<DraftHeader draft={draft} />)
+    render(<DraftHeader draft={draft} saveState="saved" />)
 
     expect(screen.getByRole('link', { name: 'Alle Drafts' })).toHaveAttribute('href', '/')
+  })
+
+  it('sagt, dass der Stand geschrieben ist', () => {
+    render(<DraftHeader draft={draft} saveState="saved" />)
+
+    expect(screen.getByRole('status')).toHaveTextContent('Gespeichert')
+  })
+
+  it('sagt, solange etwas aussteht', () => {
+    render(<DraftHeader draft={draft} saveState="unsaved" />)
+
+    expect(screen.getByRole('status')).toHaveTextContent('Nicht gespeichert')
+  })
+
+  /** Ein Fehlschlag darf nicht als „gespeichert“ durchgehen — der Redakteur muss ihn sehen. */
+  it('macht einen gescheiterten Speichervorgang laut', () => {
+    render(<DraftHeader draft={draft} saveState="failed" />)
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Speichern fehlgeschlagen')
+    expect(screen.queryByText('Gespeichert')).not.toBeInTheDocument()
   })
 
   /**
@@ -57,7 +80,7 @@ describe('Kopfbereich der Editor-Seite', () => {
    * hinschreibt, verwürfe sie stillschweigend — der Grund, aus dem es vorher gesperrt war.
    */
   it('lässt den Titel im Feld umbenennen und speichert ihn', async () => {
-    render(<DraftHeader draft={draft} />)
+    render(<DraftHeader draft={draft} saveState="saved" />)
     expect(screen.getByLabelText('Titel')).not.toHaveAttribute('readonly')
 
     await userEvent.clear(screen.getByLabelText('Titel'))

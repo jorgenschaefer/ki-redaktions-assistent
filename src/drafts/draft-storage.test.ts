@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import '@/db/test-database'
 import { prisma } from '@/db/prisma'
 import type { NewDraft, RenameDraft } from './draft'
+import type { SaveDraftDocument } from './save-draft-document'
 import { createEmptyDocument } from '@/editor/document'
 import {
   createDraftRecord,
@@ -9,9 +10,38 @@ import {
   getDraftById,
   getDraftsByLastChange,
   renameDraftRecord,
+  saveDraftDocumentRecord,
 } from './draft-storage'
 
 const emptyDocument = createEmptyDocument()
+
+/** Ein Dokument, wie es aus dem Editor kommt: mit offener Löschung, Einfügung und Anker. */
+const markedDocument = {
+  type: 'doc',
+  content: [
+    {
+      type: 'paragraph',
+      attrs: { blockTypeChange: { suggestionId: 's1', from: 'paragraph', to: 'heading2' } },
+      content: [
+        {
+          type: 'text',
+          marks: [{ type: 'deletion', attrs: { suggestionId: 's2', quotedText: 'Baum' } }],
+          text: 'Baum',
+        },
+        {
+          type: 'text',
+          marks: [{ type: 'insertion', attrs: { suggestionId: 's2' } }],
+          text: 'Busch',
+        },
+        {
+          type: 'text',
+          marks: [{ type: 'threadAnchor', attrs: { threadId: 't1' } }],
+          text: 'pflege',
+        },
+      ],
+    },
+  ],
+}
 
 describe('Draft-Datenzugriff', () => {
   it('legt einen Draft mit Titel, Zielformat und Dokument an', async () => {
@@ -203,6 +233,49 @@ describe('Draft umbenennen', () => {
 async function getDraftTitles() {
   return (await getDraftsByLastChange()).map((summary) => summary.title)
 }
+
+describe('Dokument eines Drafts speichern', () => {
+  /**
+   * Der Reload wird hier gepinnt und nicht am Ladeweg der Route: schreiben, zurücklesen,
+   * vergleichen. Was der Editor an Auszeichnungen mitbringt, muss Zeichen für Zeichen
+   * zurückkommen — sie sind die einzige Positionsquelle der offenen Vorschläge.
+   */
+  it('liest das geschriebene Dokument samt Auszeichnungen unverändert zurück', async () => {
+    const created = await createDraftRecord(
+      { title: 'Baumpflege', targetFormat: 'linkedin-post' },
+      emptyDocument,
+    )
+
+    await saveDraftDocumentRecord({ id: created.id, doc: markedDocument })
+
+    expect((await getDraftById(created.id))?.doc).toEqual(markedDocument)
+  })
+
+  it('schreibt nur das Dokument — nichts sonst', async () => {
+    const created = await createDraftRecord(
+      { title: 'Baumpflege', targetFormat: 'linkedin-post' },
+      emptyDocument,
+    )
+
+    await saveDraftDocumentRecord({
+      id: created.id,
+      doc: markedDocument,
+      title: 'untergeschoben',
+    } as SaveDraftDocument)
+
+    expect(await getDraftById(created.id)).toMatchObject({
+      title: 'Baumpflege',
+      targetFormat: 'linkedin-post',
+      doc: markedDocument,
+    })
+  })
+
+  it('meldet einen unbekannten Draft laut, statt still nichts zu tun', async () => {
+    await expect(
+      saveDraftDocumentRecord({ id: 'gibtesnicht', doc: emptyDocument }),
+    ).rejects.toThrow()
+  })
+})
 
 describe('Draft löschen', () => {
   /**

@@ -7,10 +7,11 @@
  */
 import { Extension } from '@tiptap/core'
 import type { Plugin } from '@tiptap/pm/state'
+import { createSuggestionBreakGuard } from './suggestion-break-guard'
 import { createSuggestionMarkupGuard } from './suggestion-markup-guard'
 
 export function createSuggestionPlugins(): Plugin[] {
-  return [createSuggestionMarkupGuard()]
+  return [createSuggestionMarkupGuard(), createSuggestionBreakGuard()]
 }
 
 /** Die Einbindung in den Editor über die geteilte Extension-Liste. */

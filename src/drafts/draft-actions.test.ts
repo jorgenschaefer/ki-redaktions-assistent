@@ -4,7 +4,13 @@ import '@/db/test-database'
 import { revalidatePath } from 'next/cache'
 import { createDraftRecord, getDraftById } from './draft-storage'
 import { createEmptyDocument } from '@/editor/document'
-import { createDraftAction, deleteDraftAction, renameDraftAction } from './draft-actions'
+import { editorSchema } from '@/editor/extensions'
+import {
+  createDraftAction,
+  deleteDraftAction,
+  renameDraftAction,
+  saveDraftDocumentAction,
+} from './draft-actions'
 
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }))
 
@@ -192,6 +198,97 @@ describe('Endpunkt „Draft löschen“', () => {
 
     expect(await getDraftById(draft.id)).not.toBeNull()
     expect(revalidatePath).not.toHaveBeenCalled()
+  })
+})
+
+describe('Endpunkt „Dokument speichern“', () => {
+  const writtenDocument = {
+    type: 'doc',
+    content: [
+      {
+        type: 'paragraph',
+        content: [
+          {
+            type: 'text',
+            marks: [{ type: 'deletion', attrs: { suggestionId: 's1', quotedText: 'Baum' } }],
+            text: 'Baum',
+          },
+        ],
+      },
+    ],
+  }
+
+  /** Geschrieben wird, was das Schema aus der Nutzlast macht — nicht die Nutzlast selbst. */
+  const storedDocument = editorSchema.nodeFromJSON(writtenDocument).toJSON()
+
+  it('schreibt das Dokument samt Auszeichnungen', async () => {
+    const draft = await createExistingDraft()
+
+    const result = await saveDraftDocumentAction({ id: draft.id, doc: writtenDocument })
+
+    expect(result).toEqual({ ok: true })
+    expect((await getDraftById(draft.id))?.doc).toEqual(storedDocument)
+  })
+
+  it('entwertet Startseite und Editor-Seite des Drafts', async () => {
+    const draft = await createExistingDraft()
+
+    await saveDraftDocumentAction({ id: draft.id, doc: writtenDocument })
+
+    expect(revalidatePath).toHaveBeenCalledWith('/')
+    expect(revalidatePath).toHaveBeenCalledWith(`/drafts/${draft.id}`)
+  })
+
+  /**
+   * Die Nutzlast kommt aus dem Browser, und die Spalte ist die einzige Positionsquelle der
+   * offenen Vorschläge: was nicht zum Schema des Editors passt, darf gar nicht erst hinein.
+   */
+  it('weist ein Dokument ab, das nicht zum Editor-Schema passt', async () => {
+    const draft = await createExistingDraft()
+
+    const result = await saveDraftDocumentAction({
+      id: draft.id,
+      doc: { type: 'doc', content: [{ type: 'blockquote' }] },
+    })
+
+    expect(result).toEqual({ ok: false })
+    expect((await getDraftById(draft.id))?.doc).toEqual(createEmptyDocument())
+    expect(revalidatePath).not.toHaveBeenCalled()
+  })
+
+  it('weist eine Nutzlast ohne brauchbares Dokument ab, ohne etwas zu schreiben', async () => {
+    const draft = await createExistingDraft()
+
+    for (const input of [
+      null,
+      'Baumpflege',
+      { id: draft.id },
+      { id: draft.id, doc: 'kein Dokument' },
+      { id: '  ', doc: writtenDocument },
+      { doc: writtenDocument },
+    ]) {
+      expect(await saveDraftDocumentAction(input)).toEqual({ ok: false })
+    }
+
+    expect((await getDraftById(draft.id))?.doc).toEqual(createEmptyDocument())
+    expect(revalidatePath).not.toHaveBeenCalled()
+  })
+
+  it('lässt untergeschobene Felder fallen, statt sie zu speichern', async () => {
+    const draft = await createExistingDraft()
+
+    await saveDraftDocumentAction({
+      id: draft.id,
+      doc: writtenDocument,
+      title: 'untergeschoben',
+      targetFormat: 'editorial-paragraph',
+    })
+
+    expect(await getDraftById(draft.id)).toMatchObject({
+      title: 'Baumpflege',
+      targetFormat: 'linkedin-post',
+      doc: storedDocument,
+    })
   })
 })
 

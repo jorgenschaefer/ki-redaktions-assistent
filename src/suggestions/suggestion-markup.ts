@@ -2,6 +2,7 @@
  * Die Auszeichnungen, mit denen ein Vorschlag im Dokument steht.
  */
 import { Extension, Mark } from '@tiptap/core'
+import type { Node as ProseMirrorNode } from '@tiptap/pm/model'
 
 /**
  * `inclusive: false` hält an den Rändern getippten Text aus dem Vorschlag heraus.
@@ -23,7 +24,9 @@ const markupAttribute = { default: null, rendered: false }
  * eine Aufstellung, an der Wächter und Invariantenprüfung sich bedienen — zwei Listen
  * verlören dieselbe Marke an verschiedenen Stellen, und der Verlust bliebe stumm.
  */
-export const markupIdentityAttributes: Record<string, string> = {
+export type MarkupIdentityAttribute = 'suggestionId' | 'threadId'
+
+export const markupIdentityAttributes: Record<string, MarkupIdentityAttribute> = {
   insertion: 'suggestionId',
   deletion: 'suggestionId',
   threadAnchor: 'threadId',
@@ -31,6 +34,20 @@ export const markupIdentityAttributes: Record<string, string> = {
 
 /** Die Marken, die einen Vorschlag oder einen Thread-Anker ausmachen. */
 export const markupMarkNames = Object.keys(markupIdentityAttributes)
+
+/**
+ * Die Kennungen, die ein Textstück unter dieser Auszeichnung trägt; kennungslose zählen
+ * nicht — sie gehören zu nichts, und die Invariantenprüfung meldet sie eigens.
+ */
+export function markupIdentitiesOf(
+  node: ProseMirrorNode,
+  identityAttribute: MarkupIdentityAttribute,
+): string[] {
+  return node.marks
+    .filter((mark) => markupIdentityAttributes[mark.type.name] === identityAttribute)
+    .map((mark) => mark.attrs[identityAttribute])
+    .filter((identity): identity is string => typeof identity === 'string')
+}
 
 export const Insertion = Mark.create({
   ...markupMarkSettings,

@@ -9,7 +9,8 @@
 import { revalidatePath } from 'next/cache'
 import { createDraft } from './create-draft'
 import { deleteDraftSchema, newDraftSchema, renameDraftSchema, toFieldErrors } from './draft'
-import { deleteDraftRecord, renameDraftRecord } from './draft-storage'
+import { saveDraftDocumentSchema } from './save-draft-document'
+import { deleteDraftRecord, renameDraftRecord, saveDraftDocumentRecord } from './draft-storage'
 
 export type CreateDraftResult =
   | { ok: true; draftId: string }
@@ -40,6 +41,26 @@ export async function renameDraftAction(input: unknown): Promise<RenameDraftResu
 
   // Zwei Orte zeigen den Titel, und beide halten ihren Stand fest: die Liste und der
   // Router-Eintrag der Editor-Seite, auf den der Zurück-Schritt zurückfällt.
+  revalidatePath('/')
+  revalidatePath(`/drafts/${parsed.data.id}`)
+
+  return { ok: true }
+}
+
+/**
+ * Speichern kennt keine Meldung am Feld: es gibt kein Feld, nur Gelingen oder Scheitern — und
+ * ein Scheitern gehört dem Redakteur gesagt, statt es als gespeichert auszugeben.
+ */
+export type SaveDraftDocumentResult = { ok: true } | { ok: false }
+
+export async function saveDraftDocumentAction(input: unknown): Promise<SaveDraftDocumentResult> {
+  const parsed = saveDraftDocumentSchema.safeParse(input)
+  if (!parsed.success) return { ok: false }
+
+  await saveDraftDocumentRecord(parsed.data)
+
+  // Die Liste führt „zuletzt geändert zuerst“, und der festgehaltene Router-Eintrag der
+  // Editor-Seite zeigte sonst beim Zurückkommen den Stand von vor dem Speichern.
   revalidatePath('/')
   revalidatePath(`/drafts/${parsed.data.id}`)
 

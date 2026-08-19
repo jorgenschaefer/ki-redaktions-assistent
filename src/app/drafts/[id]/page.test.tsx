@@ -9,7 +9,10 @@ const notFound = vi.fn(() => {
 })
 
 vi.mock('next/navigation', () => ({ notFound: () => notFound() }))
-vi.mock('@/drafts/draft-actions', () => ({ renameDraftAction: vi.fn() }))
+vi.mock('@/drafts/draft-actions', () => ({
+  renameDraftAction: vi.fn(),
+  saveDraftDocumentAction: vi.fn(),
+}))
 vi.mock('@/drafts/draft-storage', () => ({ getDraftById: vi.fn() }))
 
 const getDraftByIdMock = vi.mocked(getDraftById)
@@ -19,7 +22,10 @@ const draft: Draft = {
   title: 'Baumpflege im Süd-Tor-Beet',
   targetFormat: 'linkedin-post',
   updatedAt: new Date('2026-08-19T10:00:00Z'),
-  doc: { type: 'doc', content: [{ type: 'paragraph' }] },
+  doc: {
+    type: 'doc',
+    content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Das Süd-Tor-Beet' }] }],
+  },
 }
 
 beforeEach(() => vi.clearAllMocks())
@@ -35,12 +41,13 @@ describe('Editor-Seite eines Drafts', () => {
     expect(screen.getByText('LinkedIn-Post')).toBeInTheDocument()
   })
 
-  it('zeigt die noch leere Textfläche', async () => {
+  it('zeigt den Editor mit dem geladenen Dokument', async () => {
     getDraftByIdMock.mockResolvedValue(draft)
 
     render(await DraftPage({ params: Promise.resolve({ id: 'draft-1' }) }))
 
-    expect(screen.getByRole('region', { name: 'Dokument' })).toBeEmptyDOMElement()
+    expect(screen.getByLabelText('Dokument')).toHaveTextContent('Das Süd-Tor-Beet')
+    expect(screen.getByRole('toolbar', { name: 'Textgestaltung' })).toBeInTheDocument()
   })
 
   it('wird bei jedem Aufruf gerendert, statt beim Bauen vorgerendert', () => {

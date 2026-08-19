@@ -11,6 +11,7 @@ import {
   type NewDraft,
   type RenameDraft,
 } from './draft'
+import type { SaveDraftDocument } from './save-draft-document'
 
 type DraftRow = {
   id: string
@@ -37,6 +38,17 @@ export async function createDraftRecord(newDraft: NewDraft, doc: EditorDocument)
 /** Benennt die Spalte, die es schreibt: ein Streuoperator ließe die Nutzlast mehr setzen. */
 export async function renameDraftRecord(rename: RenameDraft): Promise<void> {
   await prisma.draft.update({ where: { id: rename.id }, data: { title: rename.title } })
+}
+
+/**
+ * Schreibt das Dokument eines Drafts. Benennt wie das Umbenennen die eine Spalte, die es
+ * schreibt: was der Browser sonst noch mitschickt, wählt hier keine.
+ */
+export async function saveDraftDocumentRecord(save: SaveDraftDocument): Promise<void> {
+  await prisma.draft.update({
+    where: { id: save.id },
+    data: { doc: JSON.stringify(save.doc) },
+  })
 }
 
 /**

@@ -45,7 +45,7 @@ export type NewDraft = z.infer<typeof newDraftSchema>
  * benennt die fehlende Kennung, nicht einen unbekannten Draft: dass es die Zeile nicht gibt,
  * merkt erst der Datenzugriff.
  */
-const draftIdSchema = z
+export const draftIdSchema = z
   .string({ error: 'Die Kennung des Drafts fehlt.' })
   .trim()
   .min(1, 'Die Kennung des Drafts fehlt.')
@@ -55,6 +55,12 @@ export const renameDraftSchema = z.object({ id: draftIdSchema, title: draftTitle
 export type RenameDraft = z.infer<typeof renameDraftSchema>
 
 export const deleteDraftSchema = z.object({ id: draftIdSchema })
+
+/**
+ * Ob der Stand des Drafts geschrieben ist. `failed` ist kein Zwischending: es sagt, dass die
+ * Änderung noch aussteht **und** der Versuch gescheitert ist.
+ */
+export type DraftSaveState = 'saved' | 'unsaved' | 'failed'
 
 /** Was die Startseite je Draft zeigt — ohne das Dokument, das sie nicht darstellt. */
 export type DraftSummary = {
