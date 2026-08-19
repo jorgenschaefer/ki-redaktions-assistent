@@ -2,7 +2,7 @@
 
 Ein Werkzeug, um kurze deutschsprachige Content-Drafts zu Stadtgrün, Straßenbäumen, Parks und Gärten gemeinsam mit einer KI zu schreiben. Man schreibt selbst, markiert eine Stelle, sagt der KI was daran stört — und bekommt gezielte, begründete Änderungsvorschläge, die als Diff im Text sichtbar sind und einzeln angenommen oder verworfen werden.
 
-> **Status: im Bau.** Das Gerüst steht — Spezifikation, Architekturentscheidungen, Gestaltungssprache und ein grüner Testlauf. Die Fachfunktionen der ersten Ausbaustufe entstehen gerade.
+> **Status: im Bau.** Gerüst, Gestaltungssprache, Draft-Verwaltung und die Auszeichnungsmechanik der Vorschläge stehen und sind grün getestet. Editor, Threads und die KI entstehen gerade nach [Spec 002](specs/002-vorschlaege-der-ki-im-thread.md).
 
 ## Setup
 
@@ -22,7 +22,7 @@ Alle Prüfungen auf einmal — Typen, Linter, Tests:
 npm run check
 ```
 
-Für die erste Ausbaustufe wird **kein API-Key gebraucht** — sie enthält keine KI. Ab der zweiten gehört er in `.env.local` (nicht versioniert):
+Zum **Ansehen und Bedienen der mitgelieferten Demo-Inhalte wird kein API-Key gebraucht**: übernehmen, verwerfen und die Veralten-Sperre sind ohne jede Konfiguration vorführbar. Erst wer die KI selbst fragen will, braucht einen Schlüssel in `.env.local` (nicht versioniert):
 
 ```
 ANTHROPIC_API_KEY=
@@ -31,15 +31,13 @@ AI_MODEL=                # optional, Standard: claude-opus-5
 
 ## Priorisierung
 
-Gebaut wird in Schritten, damit die Mechanik bewiesen ist, bevor eine zweite Partei sie benutzt:
+Gebaut wird **eine** Spec: [Spec 002 — Vorschläge der KI im Thread](specs/002-vorschlaege-der-ki-im-thread.md). Sie beschreibt den Ausschnitt, der zusammen ein vorführbares Ganzes ergibt: schreiben, eine Stelle markieren und kommentieren, die KI fragen, ihre begründeten Änderungen als Diff im Text sehen und einzeln übernehmen oder verwerfen.
 
-1. **[Spec 001](specs/001-editor-und-vorschlaege.md) — Editor mit Vorschlagen-Modus, Kommentaren und Threads.** Schreiben, formatieren, Änderungen vorschlagen, kommentieren, übernehmen, verwerfen — ausschließlich vom Menschen bedient, ohne jede KI. Ein deterministischer Aufrufer, vollständig ohne Modellaufrufe testbar.
-2. **Spec 002 — die KI als zweiter Aufrufer derselben Kommandos.** Der KI-Adapter ruft dieselben Funktionen auf wie der Vorschlagen-Modus; das Modul kennt den Unterschied nicht. Dazu kommen der Dokument-Thread als Chat-Fläche und die Zitatauflösung.
-3. **Spec 003 — Quellen- und Metadaten-Bereich.** In der Aufgabenstellung Pflicht, aber vom Kern unabhängig und ohne Eingriff in den Edit-Mechanismus nachrüstbar.
+Ursprünglich war eine Dreiteilung geplant — erst der Mechanismus mit dem Menschen als deterministischem Aufrufer, dann die KI als zweiter Aufrufer derselben Kommandos, dann ein Quellenbereich. Diese Reihenfolge war unter drei Wochen richtig und stellt unter der Abgabefrist das bewertete Merkmal hinten an. [Spec 001](specs/001-editor-und-vorschlaege.md) bleibt als überholtes Dokument liegen: die vier gebauten Tickets sind gegen sie geschrieben, und ihr Domänenmodell gilt weiter.
 
-Dass zwei unabhängige Aufrufer dieselbe Schnittstelle bedienen können, ist der Beleg dafür, dass die Schnittstelle stimmt. Der Grund für diese Reihenfolge ist Erfahrung, nicht Vorliebe: der erste Entwurf des Mechanismus wurde auf Papier entworfen, während sein einziger Aufrufer hypothetisch war, und scheiterte an vier Prüfrunden.
+Was daraus gestrichen wurde, steht mit Begründung in [`specs/IDEAS.md`](specs/IDEAS.md) — allen voran der Vorschlagen-Modus für den Menschen (die KI ist jetzt der Erzeuger, er wäre Komfort), der Zeichenzähler, das entprellte Autospeichern und der ankerlose Dokument-Thread.
 
-**Bewusst nicht eingeplant:** der Self-Check der KI (echte Umlaute, Zeichenlimit, keine erfundenen Zahlen) — eine Erweiterung, hinter der der Kern vorgeht. Die Sammlung zurückgestellter Ideen mit Begründung liegt in [`specs/IDEAS.md`](specs/IDEAS.md).
+**Bewusst nicht eingeplant:** der Self-Check der KI (echte Umlaute, Zeichenlimit, keine erfundenen Zahlen) — eine Erweiterung, hinter der der Kern vorgeht.
 
 ## Architekturüberblick
 
@@ -54,7 +52,7 @@ Die Gestaltungssprache ist in Spec 001 festgehalten; der Entwurf, aus dem sie en
 
 ## Wie der Edit-Mechanismus funktioniert
 
-Die KI schreibt das Dokument nie neu. Sie schlägt einzelne, begründete Änderungen vor, die im Text als Diff erscheinen — Löschungen durchgestrichen, Einfügungen unterstrichen — und einzeln übernommen oder verworfen werden. In der ersten Ausbaustufe erzeugt derselbe Mechanismus die Vorschläge des Menschen: ein Umschalter „Bearbeiten ↔ Vorschlagen" wie in Google Docs.
+Die KI schreibt das Dokument nie neu. Sie schlägt einzelne, begründete Änderungen vor, die im Text als Diff erscheinen — Löschungen durchgestrichen, Einfügungen unterstrichen — und einzeln übernommen oder verworfen werden. Sie ändert dabei ausschließlich Text **innerhalb der Stelle, die der Redakteur markiert hat**: die Zuordnung einer Änderung ist damit Textarithmetik statt Suche im Dokument.
 
 **Ein Vorschlag ist ausgezeichneter Text im Dokument, keine Koordinate daneben.** Eine `insertion`-Marke auf Text, den ein Vorschlag hinzufügen will, eine `deletion`-Marke auf Text, den er entfernen will, beide mit derselben Kennung. Ein Ersetzen ist kein eigener Typ, sondern beides zusammen.
 
@@ -77,14 +75,14 @@ Die KI schreibt das Dokument nie neu. Sie schlägt einzelne, begründete Änderu
 
 - **Offene Vorschläge liegen im gespeicherten Dokument.** „Der Dokumentinhalt bleibt unverändert" gilt für die Projektion `committedText`, nicht für das gespeicherte JSON.
 - **Ein nur teilweise geänderter Zieltext wird erkannt, aber nicht repariert.** Der Vorschlag wird als „Text geändert" gekennzeichnet und ist nicht mehr übernehmbar; er passt sich nicht an den neuen Wortlaut an.
-- **Erneutes Öffnen eines erledigten Threads stellt dessen verworfene Vorschläge nicht wieder her.**
-- **Rückgängig nimmt keinen Kommentar zurück.** Es wirkt auf den Text und die Vorschläge darin; einen Kommentar wird man über „Erledigt" los, nicht über Ctrl-Z.
-- **Eine entschiedene Vorschlagskarte ohne Kommentar verschwindet** aus der Seitenleiste, statt als Protokolleintrag stehen zu bleiben.
+- **Rückgängig holt eine Entscheidung nicht zurück.** Ctrl-Z wirkt auf den Text; der Statuswechsel an der Vorschlagszeile daneben bleibt.
 
 **Aus dem Zuschnitt:**
 
-- Im Vorschlagen-Modus sind **Absatzumbruch, Fett, Kursiv und Aufzählung gesperrt.** Vorschlagbar sind Textänderungen und die Blockarten Absatz, Überschrift 2 und Überschrift 3. Absätze teilen oder zusammenführen geht nicht.
-- **Kein Chat-Panel als eigene Fläche.** Der ankerlose Dokument-Thread ganz oben in der Seitenleiste ist die Gesprächsfläche ohne Textbezug ([ADR-0004](docs/adr/0004-threads-als-einzige-ki-oberflaeche.md)).
+- **Vorschläge kommen ausschließlich von der KI.** Einen Vorschlagen-Modus für den Menschen wie in Google Docs gibt es nicht; der Redakteur schreibt und ändert direkt.
+- **Ein Vorschlag liegt in genau einem Absatz.** Vorschlagbar sind Textänderungen und die Blockarten Absatz, Überschrift 2 und Überschrift 3. Absätze teilen oder zusammenführen geht nicht — und ein von der KI geschriebener Erstentwurf entsteht deshalb absatzweise: ein Wort schreiben, markieren, die KI bitten, einen Absatz daraus zu machen.
+- **Kein Chat-Panel als eigene Fläche.** Jedes Gespräch hängt an einer markierten Textstelle ([ADR-0004](docs/adr/0004-threads-als-einzige-ki-oberflaeche.md)); einen ankerlosen Dokument-Thread gibt es nicht. Eine Anweisung zum ganzen Text wird gegeben, indem man den ganzen Text markiert.
+- **Threads werden gelöscht, nicht erledigt.** Die Seitenleiste wächst.
 - **Kein automatischer Retry, wenn die KI eine Textstelle nicht eindeutig treffen kann.**
 - **Zielformat ist nach dem Anlegen unveränderlich.**
 - **Kein Export** (PDF, DOCX, formatierte Zwischenablage), **keine Bilder, Links, Tabellen oder Fußnoten.**
@@ -97,7 +95,7 @@ Die KI schreibt das Dokument nie neu. Sie schlägt einzelne, begründete Änderu
 **Aus dem Betriebsmodell:**
 
 - **Einzelnutzerbetrieb ohne Authentifizierung**, auf SQLite ohne Nebenläufigkeit. Zwei gleichzeitig geöffnete Browser-Tabs auf demselben Draft überschreiben sich gegenseitig — das wird nicht abgefangen. Die Validierung jeder Eingabe gilt trotzdem.
-- **Für die KI-Funktionen ist ein API-Key zwingend**, es gibt keinen Demo- oder Mock-Modus. Ohne Key bleiben Editor, Kommentare, der Vorschlagen-Modus und die mitgelieferten Demo-Inhalte vollständig bedienbar.
+- **Für die KI-Funktionen ist ein API-Key zwingend**, es gibt keinen Demo- oder Mock-Modus. Ohne Key bleiben Editor, Kommentare und die mitgelieferten Demo-Inhalte samt Übernehmen, Verwerfen und Veralten-Sperre vollständig bedienbar.
 - **Auf Desktop optimiert**, ab 1024 px. Das Layout bricht auf kleinen Bildschirmen nicht, ist dort aber nicht ausgearbeitet.
 
 ## Nutzung agentischer Coding-Tools
