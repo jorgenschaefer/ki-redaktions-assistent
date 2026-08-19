@@ -1,0 +1,53 @@
+/**
+ * Bausteine für Dokumente in den Mechanik-Prüfungen. Sie stehen hier und nicht in jeder
+ * Testdatei, weil die Auszeichnungen an ihnen hängen: eine zweite Fassung von `deleted`
+ * setzte einen anderen Wortlaut, und die Prüfung führe an einem Dokument vorbei, das so nie
+ * entsteht.
+ */
+import type { Node as ProseMirrorNode } from '@tiptap/pm/model'
+import { editorSchema as schema } from '@/editor/extensions'
+import type { BlockTypeChange } from './suggestion-markup'
+
+export function text(value: string): ProseMirrorNode {
+  return schema.text(value)
+}
+
+export function bold(value: string): ProseMirrorNode {
+  return schema.text(value, [schema.marks.bold.create()])
+}
+
+export function inserted(value: string, suggestionId: string): ProseMirrorNode {
+  return schema.text(value, [schema.marks.insertion.create({ suggestionId })])
+}
+
+export function deleted(value: string, suggestionId: string): ProseMirrorNode {
+  return schema.text(value, [
+    schema.marks.deletion.create({ suggestionId, quotedText: value }),
+  ])
+}
+
+export function paragraph(...content: ProseMirrorNode[]): ProseMirrorNode {
+  return schema.nodes.paragraph.create(null, content)
+}
+
+export function heading(level: 2 | 3, ...content: ProseMirrorNode[]): ProseMirrorNode {
+  return schema.nodes.heading.create({ level }, content)
+}
+
+/** Ein Blockart-Vorschlag am Absatz: die Auszeichnung, die als einzige keine Marke ist. */
+export function blockTypeChanged(suggestionId: string, ...content: ProseMirrorNode[]): ProseMirrorNode {
+  const blockTypeChange: BlockTypeChange = { suggestionId, from: 'paragraph', to: 'heading2' }
+
+  return schema.nodes.paragraph.create({ blockTypeChange }, content)
+}
+
+export function bulletList(...items: ProseMirrorNode[]): ProseMirrorNode {
+  return schema.nodes.bulletList.create(
+    null,
+    items.map((item) => schema.nodes.listItem.create(null, item)),
+  )
+}
+
+export function documentOf(...blocks: ProseMirrorNode[]): ProseMirrorNode {
+  return schema.topNodeType.create(null, blocks)
+}

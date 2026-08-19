@@ -1,29 +1,14 @@
-import type { Node as ProseMirrorNode } from '@tiptap/pm/model'
 import { describe, expect, it } from 'vitest'
 import { editorSchema as schema } from '@/editor/extensions'
 import { findSuggestionInvariantViolations } from './suggestion-invariants'
-
-function inserted(text: string, suggestionId: string): ProseMirrorNode {
-  return schema.text(text, [schema.marks.insertion.create({ suggestionId })])
-}
-
-function deleted(text: string, suggestionId: string): ProseMirrorNode {
-  return schema.text(text, [schema.marks.deletion.create({ suggestionId, quotedText: text })])
-}
-
-function paragraph(...content: ProseMirrorNode[]): ProseMirrorNode {
-  return schema.nodes.paragraph.create(null, content)
-}
-
-function blockTypeChanged(suggestionId: string, text: string): ProseMirrorNode {
-  const blockTypeChange = { suggestionId, from: 'paragraph', to: 'heading2' }
-
-  return schema.nodes.paragraph.create({ blockTypeChange }, schema.text(text))
-}
-
-function documentOf(...blocks: ProseMirrorNode[]): ProseMirrorNode {
-  return schema.topNodeType.create(null, blocks)
-}
+import {
+  blockTypeChanged,
+  deleted,
+  documentOf,
+  inserted,
+  paragraph,
+  text,
+} from './test-documents'
 
 describe('Invariante eines offenen Vorschlags', () => {
   it('meldet einen Vorschlag, dessen Marken in zwei Blöcken liegen', () => {
@@ -74,7 +59,7 @@ describe('Invariante eines offenen Vorschlags', () => {
   })
 
   it('meldet einen Blockart-Vorschlag, der an zwei Blöcken hängt', () => {
-    const doc = documentOf(blockTypeChanged('s1', 'Baum'), blockTypeChanged('s1', 'Pflege'))
+    const doc = documentOf(blockTypeChanged('s1', text('Baum')), blockTypeChanged('s1', text('Pflege')))
 
     const violations = findSuggestionInvariantViolations(doc)
 
@@ -83,7 +68,7 @@ describe('Invariante eines offenen Vorschlags', () => {
   })
 
   it('lässt je einen Blockart-Vorschlag an je einem Block zu', () => {
-    const doc = documentOf(blockTypeChanged('s1', 'Baum'), blockTypeChanged('s2', 'Pflege'))
+    const doc = documentOf(blockTypeChanged('s1', text('Baum')), blockTypeChanged('s2', text('Pflege')))
 
     expect(findSuggestionInvariantViolations(doc)).toEqual([])
   })
@@ -92,7 +77,7 @@ describe('Invariante eines offenen Vorschlags', () => {
     const orphanMark = paragraph(schema.text('Baum', [schema.marks.deletion.create()]))
     const orphanAttribute = schema.nodes.paragraph.create(
       { blockTypeChange: { from: 'paragraph', to: 'heading2' } },
-      schema.text('Pflege'),
+      text('Pflege'),
     )
 
     const violations = findSuggestionInvariantViolations(documentOf(orphanMark, orphanAttribute))
@@ -103,7 +88,7 @@ describe('Invariante eines offenen Vorschlags', () => {
   })
 
   it('meldet einen Vorschlag, der als Marke und als Blockart-Vorschlag in zwei Blöcken steht', () => {
-    const doc = documentOf(paragraph(deleted('Baum', 's1')), blockTypeChanged('s1', 'Pflege'))
+    const doc = documentOf(paragraph(deleted('Baum', 's1')), blockTypeChanged('s1', text('Pflege')))
 
     const violations = findSuggestionInvariantViolations(doc)
 
@@ -153,7 +138,7 @@ describe('Invariante eines offenen Vorschlags', () => {
   it('meldet einen Blockart-Vorschlag ohne Ausgangs- oder Zielart', () => {
     const halfSet = schema.nodes.paragraph.create(
       { blockTypeChange: { suggestionId: 's1', to: 'heading2' } },
-      schema.text('Baum'),
+      text('Baum'),
     )
 
     const violations = findSuggestionInvariantViolations(documentOf(halfSet))
