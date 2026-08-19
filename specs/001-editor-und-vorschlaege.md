@@ -1,5 +1,12 @@
 # Feature: Editor mit Vorschlagen-Modus, Kommentaren und Threads
 
+> **Überholt — abgelöst durch [`002-vorschlaege-der-ki-im-thread.md`](002-vorschlaege-der-ki-im-thread.md).**
+> Die Tickets 01–04 sind gegen diese Spec gebaut und grün; ihre `Satisfies`-Verweise
+> zeigen auf die Nummerierung hier. Alles Weitere — Vorschlagen-Modus, Zeichenzähler,
+> entprelltes Autospeichern, Erledigen und Wiederöffnen von Threads — ist unter der
+> Abgabefrist gestrichen oder nach `IDEAS.md` gewandert. Ihr `## Domain`-Abschnitt gilt
+> als Domänenmodell weiter. Wo beide etwas sagen, gilt Spec 002.
+
 ## Why
 
 Die Aufgabenstellung bewertet einen Mechanismus: gezielte, einzeln entscheidbare Änderungsvorschläge auf einem Rich-Text-Dokument, sichtbar als Diff, bei denen ein veralteter Vorschlag **nicht falsch angewendet** wird. Ein erster Entwurf dieses Mechanismus ist an vier Prüfrunden gescheitert, weil er auf Papier entworfen wurde und sein einziger Aufrufer hypothetisch war.
