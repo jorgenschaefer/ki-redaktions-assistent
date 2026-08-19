@@ -22,7 +22,13 @@ describe('geteilte Extension-Liste', () => {
       'paragraph',
       'text',
     ])
-    expect(Object.keys(schema.marks).sort()).toEqual(['bold', 'italic'])
+    expect(Object.keys(schema.marks).sort()).toEqual([
+      'bold',
+      'deletion',
+      'insertion',
+      'italic',
+      'threadAnchor',
+    ])
   })
 
   it('kennt als Überschrift nur die Stufen 2 und 3', () => {

@@ -2,9 +2,8 @@
  * Das Dokument eines Drafts als ProseMirror-JSON — die einzige Positionsquelle für alles,
  * was später darin ausgezeichnet wird.
  */
-import { getSchema } from '@tiptap/core'
 import { z } from 'zod'
-import { editorExtensions } from './extensions'
+import { editorSchema } from './extensions'
 
 /**
  * Grobprüfung beim Lesen aus der Datenbank: sie fängt eine abgeschnittene oder gar nicht
@@ -25,7 +24,7 @@ export type EditorDocument = z.infer<typeof editorDocumentSchema>
  * und wiche still ab, sobald sich die Extension-Liste ändert.
  */
 export function createEmptyDocument(): EditorDocument {
-  const emptyDocument = getSchema(editorExtensions).topNodeType.createAndFill()
+  const emptyDocument = editorSchema.topNodeType.createAndFill()
   if (!emptyDocument) throw new Error('Das geteilte Schema lässt kein leeres Dokument zu.')
 
   return emptyDocument.toJSON()

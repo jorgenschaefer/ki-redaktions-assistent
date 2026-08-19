@@ -20,7 +20,7 @@ describe('Draft anlegen', () => {
     const draft = await createDraft({ title: 'Baumpflege', targetFormat: 'linkedin-post' })
 
     expect(createEmptyDocument).toHaveBeenCalled()
-    expect(draft.doc).toEqual({ type: 'doc', content: [{ type: 'paragraph' }] })
+    expect(draft.doc).toEqual(createEmptyDocument())
   })
 
   it('macht ihn sofort wieder auffindbar', async () => {

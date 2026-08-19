@@ -54,10 +54,7 @@ describe('Endpunkt „Draft anlegen“', () => {
     if (!result.ok) throw new Error('unerreichbar')
     expect(result.draftId).not.toBe('untergeschoben')
     expect(await getDraftById('untergeschoben')).toBeNull()
-    expect((await getDraftById(result.draftId))?.doc).toEqual({
-      type: 'doc',
-      content: [{ type: 'paragraph' }],
-    })
+    expect((await getDraftById(result.draftId))?.doc).toEqual(createEmptyDocument())
   })
 
   it('weist einen leeren Titel mit einer Meldung am Feld ab', async () => {

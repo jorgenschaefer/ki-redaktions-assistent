@@ -6,6 +6,7 @@
  * Zusammengesetzt statt StarterKit im Ganzen: sonst gerieten Zeilenumbruch, Zitat und
  * Codeblock ins Schema und machten die Klartextprojektion mehrdeutig.
  */
+import { getSchema } from '@tiptap/core'
 import Bold from '@tiptap/extension-bold'
 import Document from '@tiptap/extension-document'
 import Heading from '@tiptap/extension-heading'
@@ -14,6 +15,13 @@ import Paragraph from '@tiptap/extension-paragraph'
 import Text from '@tiptap/extension-text'
 import { BulletList, ListItem } from '@tiptap/extension-list'
 import { Placeholder, UndoRedo } from '@tiptap/extensions'
+import {
+  BlockTypeChangeAttribute,
+  Deletion,
+  Insertion,
+  ThreadAnchor,
+} from '@/suggestions/suggestion-markup'
+import { SuggestionPlugins } from '@/suggestions/suggestion-plugins'
 
 /**
  * Nur H2 und H3 sind vorschlagbar. Die Vorgabe der Extension ist Stufe 1 und verwiese damit
@@ -38,6 +46,14 @@ export const editorExtensions = [
   ListItem,
   Bold,
   Italic,
+  Insertion,
+  Deletion,
+  ThreadAnchor,
+  BlockTypeChangeAttribute,
+  SuggestionPlugins,
   UndoRedo,
   Placeholder.configure({ placeholder: 'Schreiben Sie hier Ihren Draft …' }),
 ]
+
+/** Das eine Schema, das Editor, Server und Mechanik-Prüfungen aus dieser Liste ableiten. */
+export const editorSchema = getSchema(editorExtensions)
