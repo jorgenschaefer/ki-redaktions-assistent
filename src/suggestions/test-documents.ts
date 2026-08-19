@@ -36,9 +36,26 @@ export function heading(level: 2 | 3, ...content: ProseMirrorNode[]): ProseMirro
 
 /** Ein Blockart-Vorschlag am Absatz: die Auszeichnung, die als einzige keine Marke ist. */
 export function blockTypeChanged(suggestionId: string, ...content: ProseMirrorNode[]): ProseMirrorNode {
-  const blockTypeChange: BlockTypeChange = { suggestionId, from: 'paragraph', to: 'heading2' }
+  return schema.nodes.paragraph.create({ blockTypeChange: blockTypeChangeOf(suggestionId) }, content)
+}
 
-  return schema.nodes.paragraph.create({ blockTypeChange }, content)
+/**
+ * Derselbe Vorschlag an einer Überschrift 3: seine Ausgangsblockart steht nicht mehr da. Im
+ * Editor entsteht dieser Stand nicht — dort lehnt der Umbruchschutz jede Umtypung ab, solange
+ * der Vorschlag offen ist. Aus dem Speicher kommt er sehr wohl herein.
+ */
+export function blockTypeChangedOnHeading(
+  suggestionId: string,
+  ...content: ProseMirrorNode[]
+): ProseMirrorNode {
+  return schema.nodes.heading.create(
+    { level: 3, blockTypeChange: blockTypeChangeOf(suggestionId) },
+    content,
+  )
+}
+
+function blockTypeChangeOf(suggestionId: string): BlockTypeChange {
+  return { suggestionId, from: 'paragraph', to: 'heading2' }
 }
 
 export function bulletList(...items: ProseMirrorNode[]): ProseMirrorNode {

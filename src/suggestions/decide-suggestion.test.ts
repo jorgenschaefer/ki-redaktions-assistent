@@ -12,6 +12,7 @@ import { findSuggestionInvariantViolations } from './suggestion-invariants'
 import { findSuggestionKind } from './suggestion-kind'
 import {
   blockTypeChanged,
+  blockTypeChangedOnHeading,
   bulletList,
   deleted,
   documentOf,
@@ -55,13 +56,24 @@ function deleteState(): EditorState {
 }
 
 /**
- * Ein Vorschlag, in den der Redakteur selbst hineingeschrieben hat: der Bindestrich trägt
- * keine Marke und gehört ihm — er überlebt beide Entscheidungen.
+ * Ein Vorschlag, in den der Redakteur selbst hineingeschrieben hat. Getippt wird wirklich,
+ * damit der Bindestrich dieselbe Spur hinterlässt wie im Editor: er trägt keine Marke und
+ * gehört ihm, und der festgehaltene Wortlaut an den Löschmarken bleibt der von vorher.
  */
 function typedIntoState(): EditorState {
-  return stateWith(
-    paragraph(deleted('Park', 's1'), text('-'), deleted('betreiber', 's1'), inserted('Verwalter', 's1')),
-  )
+  const state = stateWith(paragraph(deleted('Parkbetreiber', 's1'), inserted('Verwalter', 's1')))
+
+  return state.apply(state.tr.insertText('-', 5))
+}
+
+/**
+ * Ein Vorschlag, hinter dessen Löschung der Redakteur geschrieben hat: das „X“ liegt außerhalb
+ * des Wortlauts und lässt den Vorschlag deshalb offen — anders als eines mitten hinein.
+ */
+function typedBehindDeletionState(): EditorState {
+  const state = stateWith(paragraph(deleted('müssen', 's1'), inserted('sollen', 's1')))
+
+  return state.apply(state.tr.insertText('X', 7))
 }
 
 /** Ein offener `setBlockType`: aus dem Absatz soll eine Überschrift 2 werden. */
@@ -104,12 +116,12 @@ describe('einen Vorschlag übernehmen', () => {
     expect(findSuggestionKind(after.doc, 's1')).toBeNull()
   })
 
-  it('lässt unmarkierten Text im Inneren unangetastet', () => {
-    const state = typedIntoState()
+  it('lässt unmarkierten Text neben den Marken unangetastet', () => {
+    const state = typedBehindDeletionState()
 
     const after = decided(acceptSuggestion(state, 's1'), state)
 
-    expect(after.doc.textContent).toBe('-Verwalter')
+    expect(after.doc.textContent).toBe('Xsollen')
   })
 
   it('lässt andere offene Vorschläge unberührt', () => {
@@ -164,17 +176,6 @@ describe('einen Vorschlag übernehmen', () => {
 
     expect(outcome.ok && outcome.decision).toEqual({ kind: 'delete', deletedText: 'bald ' })
   })
-
-  /** Der markierte Text zählt, nicht der Bereich: was der Redakteur dazwischen schrieb, ist nicht Teil des Vorschlags. */
-  it('nimmt in den Schnappschuss nur den markierten Text auf', () => {
-    const outcome = acceptSuggestion(typedIntoState(), 's1')
-
-    expect(outcome.ok && outcome.decision).toEqual({
-      kind: 'replace',
-      deletedText: 'Parkbetreiber',
-      insertedText: 'Verwalter',
-    })
-  })
 })
 
 describe('einen Vorschlag verwerfen', () => {
@@ -202,6 +203,17 @@ describe('einen Vorschlag verwerfen', () => {
     const after = decided(rejectSuggestion(state, 's1'), state)
 
     expect(after.doc.textContent).toBe('Park-betreiber')
+  })
+
+  /** Der markierte Text zählt, nicht der Bereich: was der Redakteur dazwischen schrieb, ist nicht Teil des Vorschlags. */
+  it('nimmt in den Schnappschuss nur den markierten Text auf', () => {
+    const outcome = rejectSuggestion(typedIntoState(), 's1')
+
+    expect(outcome.ok && outcome.decision).toEqual({
+      kind: 'replace',
+      deletedText: 'Parkbetreiber',
+      insertedText: 'Verwalter',
+    })
   })
 
   /** Der Schnappschuss beschreibt den Vorschlag, nicht die Entscheidung — er ist derselbe. */
@@ -285,6 +297,35 @@ describe('eine nie vergebene Kennung', () => {
       ok: false,
       rejection: 'not-pending',
     })
+  })
+})
+
+describe('ein veralteter Vorschlag', () => {
+  /**
+   * Der Bindestrich mitten in „Parkbetreiber“ gehört dem Redakteur. Ein Übernehmen löschte den
+   * ganzen markierten Text und damit seine Eingabe — die Sperre sitzt deshalb im Kommando und
+   * nicht erst in der Oberfläche davor.
+   */
+  it('lässt sich nicht übernehmen, wenn der Redakteur in ihn hineingeschrieben hat', () => {
+    const state = typedIntoState()
+
+    expect(acceptSuggestion(state, 's1')).toEqual({ ok: false, rejection: 'stale' })
+    expect(state.doc.textContent).toBe('Park-betreiberVerwalter')
+  })
+
+  it('lässt sich nicht übernehmen, wenn der Block nicht mehr seine Ausgangsblockart trägt', () => {
+    const state = stateWith(blockTypeChangedOnHeading('s1', text('Öffentliche Grünflächen')))
+
+    expect(acceptSuggestion(state, 's1')).toEqual({ ok: false, rejection: 'stale' })
+  })
+
+  it('lässt sich weiterhin verwerfen', () => {
+    const state = typedIntoState()
+
+    const after = decided(rejectSuggestion(state, 's1'), state)
+
+    expect(after.doc.textContent).toBe('Park-betreiber')
+    expect(findSuggestionKind(after.doc, 's1')).toBeNull()
   })
 })
 

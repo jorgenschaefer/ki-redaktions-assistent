@@ -14,20 +14,24 @@ import type { DecisionSnapshot } from './suggestion'
 import { findSuggestionKind, type SuggestionKind } from './suggestion-kind'
 import type { BlockTypeChange } from './suggestion-markup'
 import { suggestionCommandMeta } from './suggestion-markup-guard'
+import { isSuggestionStale } from './suggestion-staleness'
 
 /**
  * Der Schnappschuss kommt mit zurück, weil die Transaktion die Auszeichnungen entfernt: wer
  * ihn erst danach bauen wollte, hätte nichts mehr, woraus.
- */
-/**
- * `not-pending` heißt: im Dokument steht keine Auszeichnung dieser Kennung — der Vorschlag ist
- * entschieden, oder es gab ihn nie. `block-in-list-item` trifft allein das Übernehmen: der
- * Block ist inzwischen eingerückt, und dort gibt es keine Zielart. Verworfen werden kann er
+ *
+ * `not-pending` heißt: im Dokument steht keine Auszeichnung dieser Kennung. Der Vorschlag ist
+ * entschieden, es gab ihn nie, oder der Redakteur hat seine Textstelle gelöscht — im Dokument
+ * bleibt in allen drei Fällen nichts zu tun.
+ *
+ * `stale` und `block-in-list-item` treffen allein das Übernehmen: der Vorschlag geht von einem
+ * Wortlaut oder einer Blockart aus, die es nicht mehr gibt, beziehungsweise sein Block ist
+ * inzwischen eingerückt und hat dort keine Zielart. Verworfen werden kann er in beiden Fällen
  * weiterhin.
  */
 export type SuggestionDecisionOutcome =
   | { ok: true; transaction: Transaction; decision: DecisionSnapshot }
-  | { ok: false; rejection: 'not-pending' | 'block-in-list-item' }
+  | { ok: false; rejection: 'not-pending' | 'stale' | 'block-in-list-item' }
 
 /**
  * Übernehmen heißt: der gelöschte Text geht, der eingefügte bleibt und verliert seine Marke.
@@ -36,11 +40,7 @@ export function acceptSuggestion(
   state: EditorState,
   suggestionId: string,
 ): SuggestionDecisionOutcome {
-  return decide(state, suggestionId, {
-    removed: 'deletion',
-    kept: 'insertion',
-    setsBlockType: true,
-  })
+  return decide(state, suggestionId, 'accept')
 }
 
 /**
@@ -51,49 +51,55 @@ export function rejectSuggestion(
   state: EditorState,
   suggestionId: string,
 ): SuggestionDecisionOutcome {
-  return decide(state, suggestionId, {
-    removed: 'insertion',
-    kept: 'deletion',
-    setsBlockType: false,
-  })
+  return decide(state, suggestionId, 'reject')
 }
 
 /**
- * Worin sich die beiden Entscheidungen unterscheiden: welche Marke ihren Text mitnimmt,
- * welche allein verschwindet, und ob die vorgeschlagene Blockart gesetzt wird. Ein verworfener
- * Blockart-Vorschlag lässt dem Block die Art, die er **heute** hat — nicht die, mit der er
- * einmal angelegt wurde.
+ * Beide Entscheidungen sind dieselbe Bewegung in entgegengesetzte Richtungen: eine Marke nimmt
+ * ihren Text mit, die andere lässt ihn stehen und verschwindet allein.
+ *
+ * Allein das Übernehmen setzt darüber hinaus die vorgeschlagene Blockart, und allein es hat zu
+ * prüfen, ob der Vorschlag überhaupt noch auf das Dokument passt: ein verworfener
+ * Blockart-Vorschlag lässt dem Block die Art, die er **heute** hat, und ein veralteter
+ * Vorschlag bleibt verwerfbar.
  */
-type Decision = {
-  removed: 'deletion' | 'insertion'
-  kept: 'deletion' | 'insertion'
-  setsBlockType: boolean
-}
+type Decision = 'accept' | 'reject'
 
 function decide(
   state: EditorState,
   suggestionId: string,
-  { removed, kept, setsBlockType }: Decision,
+  decision: Decision,
 ): SuggestionDecisionOutcome {
+  const accepts = decision === 'accept'
+  const removed = accepts ? 'deletion' : 'insertion'
+  const kept = accepts ? 'insertion' : 'deletion'
+
   // Ohne Auszeichnung im Dokument steht nichts mehr zur Entscheidung: der Vorschlag ist
   // bereits entschieden, oder es gab ihn nie.
   const kind = findSuggestionKind(state.doc, suggestionId)
   if (!kind) return { ok: false, rejection: 'not-pending' }
 
+  // Übernehmen heißt, den Text durch den vorgeschlagenen zu ersetzen. Passt der Vorschlag
+  // nicht mehr auf das, was dasteht, vernichtete das die Änderung des Redakteurs — die Sperre
+  // gehört deshalb hierher und nicht erst in die Oberfläche.
+  if (accepts && isSuggestionStale(state.doc, suggestionId)) {
+    return { ok: false, rejection: 'stale' }
+  }
+
   const blockTypeChange = findBlockTypeChange(state.doc, suggestionId)
   const inside = blockTypeChange ? blockTypeChange.position + 1 : null
 
-  if (setsBlockType && inside !== null && !targetableBlockKindAt(state.doc, inside)) {
+  if (accepts && inside !== null && !targetableBlockKindAt(state.doc, inside)) {
     return { ok: false, rejection: 'block-in-list-item' }
   }
 
-  const decision = snapshotOf(state.doc, suggestionId, kind)
+  const snapshot = snapshotOf(state.doc, suggestionId, kind)
   const transaction = decisionTransaction(state)
 
   if (blockTypeChange && inside !== null) {
     transaction.setNodeAttribute(blockTypeChange.position, 'blockTypeChange', null)
 
-    if (setsBlockType) {
+    if (accepts) {
       const { type, attrs } = blockNodeFor(state.schema, blockTypeChange.change.to)
       transaction.setBlockType(inside, inside, type, attrs)
     }
@@ -108,7 +114,7 @@ function decide(
     transaction.delete(span.from, span.to)
   }
 
-  return { ok: true, transaction, decision }
+  return { ok: true, transaction, decision: snapshot }
 }
 
 /**

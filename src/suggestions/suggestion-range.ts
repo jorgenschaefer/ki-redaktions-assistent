@@ -10,7 +10,11 @@
  */
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model'
 import type { Mappable } from '@tiptap/pm/transform'
-import { markupIdentitiesOf, type MarkupIdentityAttribute } from './suggestion-markup'
+import {
+  markupIdentitiesOf,
+  markupIdentityAttributes,
+  type MarkupIdentityAttribute,
+} from './suggestion-markup'
 import type { BlockTypeChange } from './suggestion-markup'
 
 export type DocumentRange = { from: number; to: number }
@@ -23,6 +27,32 @@ export function findMarkupRanges(
   doc: ProseMirrorNode,
   identityAttribute: MarkupIdentityAttribute,
 ): Map<string, DocumentRange> {
+  return rangesByIdentity(doc, (child) => markupIdentitiesOf(child, identityAttribute))
+}
+
+/**
+ * Der Bereich der Löschungen eines Vorschlags: von seiner ersten bis zu seiner letzten
+ * `deletion`-Marke. Er steht neben dem Markenbereich, weil der festgehaltene Wortlaut allein
+ * an den Löschungen hängt — die Einfügung daneben stand nie im festgeschriebenen Text, und
+ * was der Redakteur hinter die letzte Löschung schreibt, gehört nicht zum Wortlaut.
+ */
+export function findDeletionRanges(doc: ProseMirrorNode): Map<string, DocumentRange> {
+  return rangesByIdentity(doc, deletionIdentitiesOf)
+}
+
+/** Welche Kennung eine Löschung trägt, steht in der geteilten Aufstellung und nicht hier. */
+function deletionIdentitiesOf(child: ProseMirrorNode): string[] {
+  return child.marks
+    .filter((mark) => mark.type.name === 'deletion')
+    .map((mark) => mark.attrs[markupIdentityAttributes.deletion])
+    .filter((identity): identity is string => typeof identity === 'string')
+}
+
+/** Je Kennung die Spanne von ihrem ersten bis zu ihrem letzten Textstück. */
+function rangesByIdentity(
+  doc: ProseMirrorNode,
+  identitiesOf: (child: ProseMirrorNode) => string[],
+): Map<string, DocumentRange> {
   const ranges = new Map<string, DocumentRange>()
 
   doc.descendants((block, blockPosition) => {
@@ -32,7 +62,7 @@ export function findMarkupRanges(
       const from = blockPosition + 1 + offset
       const to = from + child.nodeSize
 
-      for (const identity of markupIdentitiesOf(child, identityAttribute)) {
+      for (const identity of identitiesOf(child)) {
         const known = ranges.get(identity)
         ranges.set(identity, {
           from: known ? Math.min(known.from, from) : from,
