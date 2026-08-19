@@ -99,6 +99,15 @@ const draftWithSuggestion: Draft = {
 
 const saveDraftActionMock = vi.mocked(saveDraftAction)
 
+/** Die zuletzt geschriebene Nutzlast — die Attrappe der Server Action kennt ihre Gestalt nicht. */
+function lastWrite() {
+  return saveDraftActionMock.mock.calls.at(-1)?.[0] as {
+    id: string
+    doc: unknown
+    threads: Thread[]
+  }
+}
+
 beforeEach(() => {
   vi.clearAllMocks()
   saveDraftActionMock.mockResolvedValue({ ok: true })
@@ -457,11 +466,9 @@ describe('In einem Thread antworten', () => {
 
     await act(async () => result.current.replyToThread('t1', 'Vielleicht „Frühlingsbeet“?'))
 
-    expect(saveDraftActionMock).toHaveBeenCalledWith({
-      id: 'draft-1',
-      doc: editor.getJSON(),
-      threads: result.current.threads,
-    })
+    const written = lastWrite()
+    expect(written).toMatchObject({ id: 'draft-1', doc: editor.getJSON() })
+    expect(written.threads[0].messages).toHaveLength(2)
     expect(result.current.threads[0].messages).toHaveLength(2)
   })
 
@@ -623,7 +630,7 @@ describe('Die KI in einem Thread fragen', () => {
       author: 'ki',
       body: expect.stringContaining('Baumverjüngung'),
     })
-    expect(thread.suggestions).toMatchObject([{ reason: 'Weniger Jargon.', status: 'pending' }])
+    expect(thread.suggestions).toMatchObject([{ reason: 'Weniger Jargon.', state: 'open' }])
     expect(suggestionIdsIn(result.current.editor!)).toEqual(
       thread.suggestions.map((suggestion) => suggestion.id),
     )
@@ -637,10 +644,7 @@ describe('Die KI in einem Thread fragen', () => {
       await result.current.askAi('t1')
     })
 
-    const written = saveDraftActionMock.mock.calls.at(-1)?.[0] as {
-      doc: unknown
-      threads: Thread[]
-    }
+    const written = lastWrite()
     // Der Vorschlag steht als Auszeichnung im geschriebenen Dokument, nicht als fertiger Text.
     expect(JSON.stringify(written.doc)).toContain('insertion')
     expect(JSON.stringify(written.doc)).toContain('verjüngung')
@@ -841,13 +845,159 @@ describe('Der Stand des Editors während des Aufrufs', () => {
    */
   it('meldet einen vorhandenen Anker in keinem einzigen Rendern als verloren', () => {
     const seen: string[] = []
+    const anchored: boolean[] = []
     renderHook(() => {
       const draftState = useDraft(anchoredDraft, true)
       seen.push(draftState.askAiState('t1'))
+      anchored.push(...draftState.threads.map((thread) => thread.anchored))
 
       return draftState
     })
 
     expect(seen).not.toContain('without-anchor')
+    expect(anchored).not.toContain(false)
+  })
+})
+
+describe('Einen Vorschlag an der Karte entscheiden', () => {
+  it('reicht jeden offenen Vorschlag mit dem, was er ändert, an die Karte', () => {
+    const { result } = renderDraft(draftWithSuggestion)
+
+    expect(result.current.threads[0].suggestions).toEqual([
+      expect.objectContaining({
+        id: 's1',
+        reason: '„Baumpflege“ ist Jargon.',
+        change: { kind: 'delete', deletedText: 'Baumpflege' },
+        state: 'open',
+      }),
+    ])
+  })
+
+  it('sagt der Karte, ob ihre Textstelle noch dasteht', () => {
+    const { result } = renderDraft(draftWithSuggestion)
+    const editor = result.current.editor!
+
+    expect(result.current.threads[0].anchored).toBe(false)
+
+    select(editor, 1, 11)
+    act(() => result.current.commentOnSelection('Klingt zu technisch.'))
+
+    expect(result.current.threads.map((thread) => thread.anchored)).toContain(true)
+  })
+
+  it('übernimmt ihn im Dokument und hält die Zeile als Protokoll fest', async () => {
+    const { result } = renderDraft(draftWithSuggestion)
+    const editor = result.current.editor!
+
+    await act(async () => result.current.decideSuggestion('t1', 's1', 'accept'))
+
+    expect(editor.state.doc.textContent).toBe(' nach')
+    expect(result.current.threads[0].suggestions).toEqual([
+      expect.objectContaining({ state: 'accepted', change: { kind: 'delete', deletedText: 'Baumpflege' } }),
+    ])
+  })
+
+  it('verwirft ihn, ohne den festgeschriebenen Text anzutasten', async () => {
+    const { result } = renderDraft(draftWithSuggestion)
+    const editor = result.current.editor!
+
+    await act(async () => result.current.decideSuggestion('t1', 's1', 'reject'))
+
+    expect(editor.state.doc.textContent).toBe('Baumpflege nach')
+    expect(result.current.threads[0].suggestions).toEqual([
+      expect.objectContaining({ state: 'rejected' }),
+    ])
+  })
+
+  /**
+   * Der Fokus bleibt in der Seitenleiste, das Textfeld verliert ihn nie — ohne eigenen
+   * Auslöser überstünde von mehreren Entscheidungen hintereinander keine einen Reload.
+   */
+  it('schreibt den neuen Stand, ohne dass der Editor berührt wird', async () => {
+    const { result } = renderDraft(draftWithSuggestion)
+    const editor = result.current.editor!
+
+    await act(async () => result.current.decideSuggestion('t1', 's1', 'accept'))
+
+    const written = lastWrite()
+    expect(written).toMatchObject({ id: 'draft-1', doc: editor.getJSON() })
+    expect(written.threads[0].suggestions).toMatchObject([
+      { status: 'accepted', decision: { kind: 'delete', deletedText: 'Baumpflege' } },
+    ])
+  })
+
+  /** Die Sperre sitzt im Kommando; die Karte bietet es gar nicht erst an. */
+  it('übernimmt einen veralteten Vorschlag nicht und lässt alles, wie es war', async () => {
+    const { result } = renderDraft(draftWithSuggestion)
+    const editor = result.current.editor!
+    act(() => {
+      editor.view.dispatch(editor.state.tr.insertText('-', 5))
+    })
+
+    await act(async () => result.current.decideSuggestion('t1', 's1', 'accept'))
+
+    expect(editor.state.doc.textContent).toBe('Baum-pflege nach')
+    expect(result.current.threads[0].suggestions).toEqual([
+      expect.objectContaining({ state: 'text-changed' }),
+    ])
+  })
+
+  /**
+   * Der Redakteur hat die Textstelle gelöscht: im Dokument ist nichts mehr zu tun, die Zeile
+   * bleibt trotzdem zu verwerfen — sonst böte die Karte bis zum nächsten Laden etwas an, was
+   * nichts täte.
+   */
+  it('verwirft auch einen Vorschlag, von dem im Text nichts mehr steht', async () => {
+    const { result } = renderDraft(draftWithSuggestion)
+    const editor = result.current.editor!
+    act(() => {
+      editor.view.dispatch(editor.state.tr.delete(1, 11))
+    })
+    expect(result.current.threads[0].suggestions).toEqual([
+      expect.objectContaining({ state: 'markup-gone' }),
+    ])
+
+    await act(async () => result.current.decideSuggestion('t1', 's1', 'reject'))
+
+    expect(result.current.threads[0].suggestions).toEqual([
+      expect.objectContaining({ state: 'rejected', change: null }),
+    ])
+  })
+
+  /**
+   * Die Seitenleiste führt den Fokus daran: eine abgelehnte Entscheidung darf ihn nicht
+   * weitertragen, sonst rückt die Karte weiter, während der Text unverändert dasteht.
+   */
+  it('meldet zurück, ob wirklich entschieden wurde', async () => {
+    const { result } = renderDraft(draftWithSuggestion)
+    const editor = result.current.editor!
+    act(() => {
+      editor.view.dispatch(editor.state.tr.insertText('-', 5))
+    })
+
+    let accepted = true
+    let rejected = false
+    await act(async () => {
+      accepted = result.current.decideSuggestion('t1', 's1', 'accept')
+    })
+    await act(async () => {
+      rejected = result.current.decideSuggestion('t1', 's1', 'reject')
+    })
+
+    expect(accepted).toBe(false)
+    expect(rejected).toBe(true)
+  })
+
+  it('entscheidet einen schon entschiedenen Vorschlag nicht noch einmal', async () => {
+    const { result } = renderDraft(draftWithSuggestion)
+
+    await act(async () => result.current.decideSuggestion('t1', 's1', 'accept'))
+    saveDraftActionMock.mockClear()
+    await act(async () => result.current.decideSuggestion('t1', 's1', 'reject'))
+
+    expect(result.current.threads[0].suggestions).toEqual([
+      expect.objectContaining({ state: 'accepted' }),
+    ])
+    expect(saveDraftActionMock).not.toHaveBeenCalled()
   })
 })

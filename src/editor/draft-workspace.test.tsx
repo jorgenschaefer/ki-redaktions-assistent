@@ -204,3 +204,129 @@ describe('Die KI in einem Thread fragen', () => {
     expect(screen.getByLabelText('Dokument')).toHaveTextContent('Das Süd-Tor-Beet')
   })
 })
+
+/**
+ * Ein Draft, in dem beides offen steht: eine Ersetzung mitten im Satz und ein Vorschlag auf
+ * die Blockart des zweiten Absatzes.
+ */
+const draftWithSuggestions: Draft = {
+  ...draft,
+  doc: {
+    type: 'doc',
+    content: [
+      {
+        type: 'paragraph',
+        content: [
+          { type: 'text', text: 'Das ' },
+          {
+            type: 'text',
+            marks: [
+              { type: 'threadAnchor', attrs: { threadId: 't1' } },
+              { type: 'deletion', attrs: { suggestionId: 's1', quotedText: 'Süd-Tor-Beet' } },
+            ],
+            text: 'Süd-Tor-Beet',
+          },
+          {
+            type: 'text',
+            marks: [{ type: 'insertion', attrs: { suggestionId: 's1' } }],
+            text: 'Stadtgärtnerbeet',
+          },
+        ],
+      },
+      {
+        type: 'paragraph',
+        attrs: { blockTypeChange: { suggestionId: 's2', from: 'paragraph', to: 'heading2' } },
+        content: [{ type: 'text', text: 'Was ich mir wünsche' }],
+      },
+    ],
+  },
+  threads: [
+    {
+      ...draftWithThread.threads[0],
+      suggestions: [
+        {
+          id: 's1',
+          reason: '„Süd-Tor-Beet“ ist Jargon.',
+          status: 'pending',
+          createdAt: new Date('2026-08-19T10:05:00Z'),
+          decision: null,
+        },
+        {
+          id: 's2',
+          reason: 'Das ist eine Überschrift.',
+          status: 'pending',
+          createdAt: new Date('2026-08-19T10:06:00Z'),
+          decision: null,
+        },
+      ],
+    },
+  ],
+}
+
+describe('Vorschläge im Fließtext', () => {
+  it('zeigt Löschung und Einfügung als eigene Elemente mit Namen, nicht allein über Farbe', () => {
+    render(<DraftWorkspace draft={draftWithSuggestions} aiConfigured />)
+    const document_ = screen.getByLabelText('Dokument')
+
+    const deletion = within(document_).getByLabelText('Vorgeschlagene Löschung')
+    const insertion = within(document_).getByLabelText('Vorgeschlagene Einfügung')
+
+    expect(deletion.tagName).toBe('DEL')
+    expect(deletion).toHaveTextContent('Süd-Tor-Beet')
+    expect(insertion.tagName).toBe('INS')
+    expect(insertion).toHaveTextContent('Stadtgärtnerbeet')
+  })
+
+  it('macht die vorgeschlagene Blockart am Block in Worten erkennbar', () => {
+    render(<DraftWorkspace draft={draftWithSuggestions} aiConfigured />)
+    const document_ = screen.getByLabelText('Dokument')
+
+    const block = within(document_).getByLabelText('Vorgeschlagene Blockart: Überschrift 2')
+
+    expect(block).toHaveAttribute('data-block-type-change', 'Überschrift 2')
+    expect(block).toHaveTextContent('Was ich mir wünsche')
+  })
+})
+
+describe('Einen Vorschlag entscheiden', () => {
+  it('nennt auf der Karte den Übergang der Blockart in Worten', () => {
+    render(<DraftWorkspace draft={draftWithSuggestions} aiConfigured />)
+
+    const card = screen.getByRole('article', { name: 'Süd-Tor-Beet' })
+    expect(within(card).getByText('Absatz → Überschrift 2')).toBeInTheDocument()
+  })
+
+  /** Vom Kartenkopf aus ist die erste Entscheidung einen Tabulatorschritt entfernt. */
+  it('ist per Tastatur erreichbar und schreibt den neuen Stand', async () => {
+    render(<DraftWorkspace draft={draftWithSuggestions} aiConfigured />)
+    const card = screen.getByRole('article', { name: 'Süd-Tor-Beet' })
+
+    card.focus()
+    await userEvent.tab()
+    expect(document.activeElement).toBe(
+      within(card).getAllByRole('button', { name: 'Übernehmen' })[0],
+    )
+
+    await userEvent.keyboard('{Enter}')
+
+    expect(screen.getByLabelText('Dokument')).not.toHaveTextContent('Süd-Tor-Beet')
+    expect(saveDraftAction).toHaveBeenCalled()
+  })
+
+  /** Der Fokus bleibt in der Seitenleiste: erst der nächste Vorschlag, dann die Überschrift. */
+  it('führt den Fokus von einer Entscheidung zur nächsten', async () => {
+    render(<DraftWorkspace draft={draftWithSuggestions} aiConfigured />)
+    const card = screen.getByRole('article', { name: 'Süd-Tor-Beet' })
+
+    await userEvent.click(within(card).getAllByRole('button', { name: 'Übernehmen' })[0])
+
+    const entries = within(within(card).getByRole('list', { name: 'Vorschläge' })).getAllByRole(
+      'listitem',
+    )
+    expect(document.activeElement).toBe(entries[1])
+
+    await userEvent.click(within(card).getByRole('button', { name: 'Übernehmen' }))
+
+    expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Threads' }))
+  })
+})

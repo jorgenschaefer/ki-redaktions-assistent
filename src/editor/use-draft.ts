@@ -8,12 +8,18 @@ import { askAiInThreadAction } from '@/ai/ai-actions'
 import { applyAiAnswer } from '@/ai/apply-ai-answer'
 import { canAskAi, type AskAiState } from '@/ai/ask-ai-state'
 import { saveDraftAction } from '@/drafts/draft-actions'
+import {
+  acceptSuggestion,
+  rejectSuggestion,
+  type SuggestionDecision,
+} from '@/suggestions/decide-suggestion'
 import { suggestionBreakGuardKey } from '@/suggestions/suggestion-break-guard'
+import { suggestionsOnCard } from '@/suggestions/suggestion-on-card'
 import type { Draft, DraftSaveState } from '@/drafts/draft'
 import { anchorThread } from '@/threads/anchor-thread'
 import { deleteThread as deleteThreadFromDocument } from '@/threads/delete-thread'
 import { findMarkedPlaces, threadsInDocumentOrder } from '@/threads/marked-place'
-import type { Message, Thread } from '@/threads/thread'
+import type { Message, Thread, ThreadOnCard } from '@/threads/thread'
 import { editorExtensions } from './extensions'
 
 /**
@@ -33,10 +39,16 @@ export function useDraft(
   editor: Editor | null
   saveState: DraftSaveState
   hint: string | null
-  threads: Thread[]
+  threads: ThreadOnCard[]
   commentOnSelection: (body: string) => void
   replyToThread: (threadId: string, body: string) => void
   deleteThread: (threadId: string) => void
+  /** Gibt zurück, ob wirklich entschieden wurde: ein Kommando kann ablehnen. */
+  decideSuggestion: (
+    threadId: string,
+    suggestionId: string,
+    decision: SuggestionDecision,
+  ) => boolean
   askAi: (threadId: string) => Promise<void>
   askAiState: (threadId: string) => AskAiState
 } {
@@ -237,6 +249,58 @@ export function useDraft(
     [changeThreads, editor],
   )
 
+  /**
+   * Einen Vorschlag entscheiden: das Dokument verliert seine Auszeichnungen, die Zeile behält
+   * als Protokoll, was er war. Beides geht in einem Speichervorgang zurück — der Fokus bleibt
+   * dabei in der Seitenleiste, das Textfeld verliert ihn nie, und ohne diesen Auslöser
+   * überstünde von mehreren Entscheidungen hintereinander keine einzige einen Reload.
+   */
+  const decideSuggestion = useCallback(
+    (threadId: string, suggestionId: string, decision: SuggestionDecision): boolean => {
+      const decided = currentThreads.current
+        .find((thread) => thread.id === threadId)
+        ?.suggestions.find((suggestion) => suggestion.id === suggestionId)
+
+      if (!editor || decided?.status !== 'pending') return false
+
+      const outcome =
+        decision === 'accept'
+          ? acceptSuggestion(editor.state, suggestionId)
+          : rejectSuggestion(editor.state, suggestionId)
+
+      // Eine Zeile, von der im Dokument nichts mehr steht, bleibt zu verwerfen — dort ist nur
+      // nichts mehr zu tun, und ohne Auszeichnung gibt es auch nichts zu protokollieren.
+      // Jede andere Ablehnung ist eine Sperre und lässt Dokument wie Zeile, wie sie waren.
+      if (!outcome.ok && !(decision === 'reject' && outcome.rejection === 'not-pending')) {
+        return false
+      }
+
+      if (outcome.ok) editor.view.dispatch(outcome.transaction)
+
+      changeThreads((current) =>
+        current.map((thread) =>
+          thread.id === threadId
+            ? {
+                ...thread,
+                suggestions: thread.suggestions.map((suggestion) =>
+                  suggestion.id === suggestionId
+                    ? {
+                        ...suggestion,
+                        status: decidedStatuses[decision],
+                        decision: outcome.ok ? outcome.decision : null,
+                      }
+                    : suggestion,
+                ),
+              }
+            : thread,
+        ),
+      )
+
+      return true
+    },
+    [changeThreads, editor],
+  )
+
   /** Was der Umbruchschutz abgelehnt hat, steht am Zustand des Editors und gehört gezeigt. */
   const hint = useEditorState({
     editor,
@@ -244,10 +308,6 @@ export function useDraft(
       (current && suggestionBreakGuardKey.getState(current.state)) ?? null,
   })
 
-  const threadsInOrder = useMemo(
-    () => (doc ? threadsInDocumentOrder(threads, doc) : threads),
-    [doc, threads],
-  )
 
   /**
    * Was gerade läuft und was zuletzt scheiterte, je Thread. Ein Fehlschlag bleibt stehen, bis
@@ -268,6 +328,23 @@ export function useDraft(
 
   /** Ein Thread ohne Ankermarke hat keine markierte Stelle mehr — und damit kein Ziel. */
   const anchoredThreadIds = useMemo(() => new Set(doc ? findMarkedPlaces(doc).keys() : []), [doc])
+
+  /**
+   * Was die Seitenleiste zeigt: die Threads in der Reihenfolge ihrer Stelle im Text, jeder um
+   * das ergänzt, was allein das Dokument weiß.
+   *
+   * Solange der Editor nicht steht, gilt jeder Thread als verankert. „Anker verloren“ wäre
+   * hier eine Behauptung über den Text des Redakteurs, und eine falsche.
+   */
+  const threadsOnCard = useMemo(
+    (): ThreadOnCard[] =>
+      (doc ? threadsInDocumentOrder(threads, doc) : threads).map((thread) => ({
+        ...thread,
+        anchored: doc ? anchoredThreadIds.has(thread.id) : true,
+        suggestions: suggestionsOnCard(doc, thread.suggestions),
+      })),
+    [anchoredThreadIds, doc, threads],
+  )
 
   const askAiStateOf = useCallback(
     (threadId: string): AskAiState => {
@@ -335,14 +412,17 @@ export function useDraft(
     editor,
     saveState,
     hint,
-    threads: threadsInOrder,
+    threads: threadsOnCard,
     commentOnSelection,
     replyToThread,
     deleteThread,
+    decideSuggestion,
     askAi,
     askAiState: askAiStateOf,
   }
 }
+
+const decidedStatuses = { accept: 'accepted', reject: 'rejected' } as const
 
 /**
  * Eine Nachricht, wie der Redakteur sie schreibt. Die Kennung entsteht im Browser, weil die

@@ -5,27 +5,37 @@ import { Button } from '@/ui/button'
 import { HintBar } from '@/ui/hint-bar'
 import { messageFieldStyles } from './message-field-styles'
 import { askAiHints, canAskAi, type AskAiState } from '@/ai/ask-ai-state'
-import type { Message, Thread } from './thread'
+import type { SuggestionDecision } from '@/suggestions/decide-suggestion'
+import { SuggestionEntry } from '@/suggestions/suggestion-entry'
+import type { Message, ThreadOnCard } from './thread'
 
 const messageAuthorLabels: Record<Message['author'], string> = {
   redakteur: 'Redakteur',
   ki: 'KI',
 }
 
+/** Der Satz zur verlorenen Textstelle steht einmal, hier — nicht auch noch an „KI fragen“. */
+const withoutAnchorHint =
+  'Diese Textstelle gibt es nicht mehr — oben steht der gespeicherte Wortlaut, und die KI hätte kein Ziel.'
+
 type ThreadCardProps = {
-  thread: Thread
+  thread: ThreadOnCard
   askAiState: AskAiState
   onReply: (threadId: string, body: string) => void
   onDelete: (threadId: string) => void
   onAskAi: (threadId: string) => void
+  onDecide: (threadId: string, suggestionId: string, decision: SuggestionDecision) => void
 }
 
 /**
- * Eine Karte der Seitenleiste: der verankerte Wortlaut als Kopf, darunter der Verlauf und das
- * Feld für die nächste Antwort.
+ * Eine Karte der Seitenleiste: der verankerte Wortlaut als Kopf, darunter der Verlauf,
+ * darunter je Vorschlag eine Zeile mit Begründung und Entscheidung.
  *
  * Der Wortlaut ist der beim Anlegen festgehaltene und nicht der Text unter dem Anker: er wird
  * gerade dann noch gebraucht, wenn es die Stelle nicht mehr gibt.
+ *
+ * Die Karte ist anfahrbar, ohne in der Tabulatorreihenfolge zu stehen: nach einer Entscheidung
+ * wandert der Fokus auf die nächste, wenn diese hier keinen offenen Vorschlag mehr hat.
  */
 export function ThreadCard({
   thread,
@@ -33,6 +43,7 @@ export function ThreadCard({
   onReply,
   onDelete,
   onAskAi,
+  onDecide,
 }: ThreadCardProps) {
   function replyFromForm(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -48,11 +59,15 @@ export function ThreadCard({
   return (
     <article
       aria-label={thread.quotedText}
-      className="border-rule bg-paper-raised rounded-card flex flex-col gap-3 border p-3.5"
+      data-thread={thread.id}
+      tabIndex={-1}
+      className="border-rule bg-paper-raised rounded-card focus-visible:outline-ink flex flex-col gap-3 border p-3.5 focus-visible:outline-2 focus-visible:outline-offset-2"
     >
       <blockquote className="text-ink-soft border-rule-strong border-l-2 pl-2.5 font-serif text-note whitespace-pre-wrap">
         {thread.quotedText}
       </blockquote>
+
+      {thread.anchored ? null : <HintBar>{withoutAnchorHint}</HintBar>}
 
       <ol className="flex flex-col gap-2.5">
         {thread.messages.map((message) => (
@@ -64,6 +79,18 @@ export function ThreadCard({
           </li>
         ))}
       </ol>
+
+      {thread.suggestions.length === 0 ? null : (
+        <ol aria-label="Vorschläge" className="flex flex-col gap-2">
+          {thread.suggestions.map((suggestion) => (
+            <SuggestionEntry
+              key={suggestion.id}
+              suggestion={suggestion}
+              onDecide={(suggestionId, decision) => onDecide(thread.id, suggestionId, decision)}
+            />
+          ))}
+        </ol>
+      )}
 
       {/* Was gerade nicht geht und warum, steht dort, wo die Schaltfläche steht. */}
       {askAiHints[askAiState] ? <HintBar>{askAiHints[askAiState]}</HintBar> : null}

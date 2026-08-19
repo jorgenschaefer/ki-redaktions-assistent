@@ -3,7 +3,7 @@
  */
 import { Extension, Mark } from '@tiptap/core'
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model'
-import type { BlockKind } from './block-kind'
+import { blockKindLabels, type BlockKind } from './block-kind'
 
 /**
  * `inclusive: false` hält an den Rändern getippten Text aus dem Vorschlag heraus.
@@ -37,6 +37,16 @@ export const markupIdentityAttributes: Record<string, MarkupIdentityAttribute> =
 export const markupMarkNames = Object.keys(markupIdentityAttributes)
 
 /**
+ * Wie eine Auszeichnung heißt, wo sie nicht zu sehen ist. Sie steht im Fließtext und in der
+ * Karte an derselben Stelle und trägt dort denselben Namen — zwei Fassungen erklärten
+ * dasselbe Zeichen verschieden.
+ */
+export const suggestionMarkupLabels = {
+  insertion: 'Vorgeschlagene Einfügung',
+  deletion: 'Vorgeschlagene Löschung',
+} as const
+
+/**
  * Die Kennungen, die ein Textstück unter dieser Auszeichnung trägt; kennungslose zählen
  * nicht — sie gehören zu nichts, und die Invariantenprüfung meldet sie eigens.
  */
@@ -59,7 +69,7 @@ export const Insertion = Mark.create({
   },
 
   renderHTML() {
-    return ['ins', 0]
+    return ['ins', { 'aria-label': suggestionMarkupLabels.insertion }, 0]
   },
 })
 
@@ -77,7 +87,7 @@ export const Deletion = Mark.create({
   },
 
   renderHTML() {
-    return ['del', 0]
+    return ['del', { 'aria-label': suggestionMarkupLabels.deletion }, 0]
   },
 })
 
@@ -119,6 +129,35 @@ export const BlockTypeChangeAttribute = Extension.create({
   name: 'blockTypeChange',
 
   addGlobalAttributes() {
-    return [{ types: ['paragraph', 'heading'], attributes: { blockTypeChange: markupAttribute } }]
+    return [
+      { types: ['paragraph'], attributes: { blockTypeChange: blockTypeChangeAttribute(true) } },
+      // Eine Überschrift bezieht ihren zugänglichen Namen aus ihrem Inhalt; ein `aria-label`
+      // ersetzte ihn, und in der Überschriftenliste eines Vorlesers stünde statt der
+      // Überschrift der Vorschlag. Hier trägt allein das Datenattribut die Auszeichnung, das
+      // die Gestaltung als Text über den Block setzt.
+      { types: ['heading'], attributes: { blockTypeChange: blockTypeChangeAttribute(false) } },
+    ]
   },
 })
+
+/**
+ * Die Kennung bleibt draußen wie bei jeder Auszeichnung; hinaus geht allein der Name der
+ * vorgeschlagenen Art, weil der Block sonst nichts als seine Farbe hätte. Dass aus eingefügtem
+ * Inhalt kein Vorschlag zurückkommt, sichert der Markenwächter, der ihm das Attribut abnimmt.
+ */
+function blockTypeChangeAttribute(named: boolean) {
+  return {
+    ...markupAttribute,
+    rendered: true,
+    renderHTML: (attributes: Record<string, unknown>): Record<string, string> => {
+      const change = attributes.blockTypeChange as BlockTypeChange | null
+      if (!change) return {}
+
+      const label = blockKindLabels[change.to]
+      const rendered: Record<string, string> = { 'data-block-type-change': label }
+      if (named) rendered['aria-label'] = `Vorgeschlagene Blockart: ${label}`
+
+      return rendered
+    },
+  }
+}

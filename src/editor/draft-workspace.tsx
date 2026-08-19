@@ -28,6 +28,7 @@ export function DraftWorkspace({ draft, aiConfigured }: DraftWorkspaceProps) {
     commentOnSelection,
     replyToThread,
     deleteThread,
+    decideSuggestion,
     askAi,
     askAiState,
   } = useDraft(draft, aiConfigured)
@@ -45,6 +46,7 @@ export function DraftWorkspace({ draft, aiConfigured }: DraftWorkspaceProps) {
           onReply={replyToThread}
           onDelete={deleteThread}
           onAskAi={(threadId) => void askAi(threadId)}
+          onDecide={decideSuggestion}
         />
       </main>
 

@@ -4,6 +4,7 @@
  * Gespräch mit der KI oder eine Notiz an sich selbst, und das entscheidet allein sein Verlauf.
  */
 import type { Suggestion } from '@/suggestions/suggestion'
+import type { SuggestionOnCard } from '@/suggestions/suggestion-on-card'
 
 export type MessageAuthor = 'redakteur' | 'ki'
 
@@ -27,4 +28,15 @@ export type Thread = {
   messages: Message[]
   /** Was die KI in diesem Thread vorgeschlagen hat — offen wie entschieden. */
   suggestions: Suggestion[]
+}
+
+/**
+ * Derselbe Thread, wie die Seitenleiste ihn zeigt: um das ergänzt, was allein das Dokument
+ * weiß. Beides steht hier und nicht in `Thread`, weil es nichts ist, was gespeichert würde —
+ * es wird bei jeder Bearbeitung neu gelesen.
+ */
+export type ThreadOnCard = Omit<Thread, 'suggestions'> & {
+  /** Ob seine Textstelle noch dasteht. Ohne sie bleibt der Karte allein ihr Wortlaut. */
+  anchored: boolean
+  suggestions: SuggestionOnCard[]
 }

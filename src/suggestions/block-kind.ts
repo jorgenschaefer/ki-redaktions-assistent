@@ -15,6 +15,17 @@ export const blockKinds = ['paragraph', 'heading2', 'heading3'] as const
 export type BlockKind = (typeof blockKinds)[number]
 
 /**
+ * Wie eine Blockart heißt, wo sie zu lesen ist: am Block im Fließtext und auf der Karte, die
+ * den Übergang in Worten nennt. Eine Aufstellung für beide — zwei nennten dieselbe Art
+ * verschieden.
+ */
+export const blockKindLabels: Record<BlockKind, string> = {
+  paragraph: 'Absatz',
+  heading2: 'Überschrift 2',
+  heading3: 'Überschrift 3',
+}
+
+/**
  * Die Blockart, die ein Vorschlag an dieser Stelle setzen dürfte. Zielfähig ist allein ein
  * Absatz oder eine Überschrift auf **oberster Ebene**: für einen Listenpunkt gibt es keine
  * Zielart, und das Schema ließe dort auch keine Überschrift zu.

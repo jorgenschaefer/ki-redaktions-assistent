@@ -102,6 +102,47 @@
     margin-bottom: 5px;
   }
 
+  /* Der Diff, im Fließtext wie auf der Karte: durchgestrichen, was gehen soll, unterstrichen,
+     was kommen soll. Die Farbe kommt dazu, sie trägt nicht allein. */
+  del {
+    color: var(--color-deletion);
+    background: var(--color-deletion-tint);
+    text-decoration: line-through;
+    text-decoration-color: var(--color-deletion);
+    text-decoration-thickness: 1.5px;
+    border-radius: 2px;
+    padding: 0 1px;
+  }
+
+  ins {
+    color: var(--color-insertion);
+    background: var(--color-insertion-tint);
+    text-decoration: underline;
+    text-decoration-color: var(--color-insertion);
+    text-decoration-thickness: 1.5px;
+    text-underline-offset: 3px;
+    border-radius: 2px;
+    padding: 0 1px;
+  }
+
+  /* Ein Blockart-Vorschlag trägt keine Marke: er steht als Zeile über seinem Block und nennt
+     die vorgeschlagene Art beim Namen. Der Strich am Rand ist die Zugabe, nicht die Aussage. */
+  .ProseMirror [data-block-type-change] {
+    box-shadow: -14px 0 0 -12px var(--color-insertion);
+  }
+
+  .ProseMirror [data-block-type-change]::before {
+    content: "→ " attr(data-block-type-change);
+    display: block;
+    margin-bottom: 3px;
+    font-family: var(--font-sans);
+    font-size: var(--text-label);
+    font-weight: 600;
+    letter-spacing: 0.085em;
+    text-transform: uppercase;
+    color: var(--color-insertion);
+  }
+
   /* Tiptaps Platzhalter setzt nur ein Datenattribut; sichtbar wird er erst hier. */
   .ProseMirror p.is-editor-empty:first-child::before {
     content: attr(data-placeholder);

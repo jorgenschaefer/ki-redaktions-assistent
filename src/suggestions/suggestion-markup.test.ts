@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { editorSchema as schema } from '@/editor/extensions'
-import { markupMarkNames } from './suggestion-markup'
+import { markupMarkNames, suggestionMarkupLabels } from './suggestion-markup'
+
+const blockTypeChange = { suggestionId: 's1', from: 'paragraph', to: 'heading3' }
 
 describe('Auszeichnungen eines Vorschlags', () => {
   it('führen die Vorschlagskennung und bei der Löschung den festgehaltenen Wortlaut', () => {
@@ -28,8 +30,16 @@ describe('Auszeichnungen eines Vorschlags', () => {
     const insertion = schema.marks.insertion.create({ suggestionId: 's1' })
     const deletion = schema.marks.deletion.create({ suggestionId: 's1', quotedText: 'Baum' })
 
-    expect(schema.marks.insertion.spec.toDOM?.(insertion, false)).toEqual(['ins', 0])
-    expect(schema.marks.deletion.spec.toDOM?.(deletion, false)).toEqual(['del', 0])
+    expect(schema.marks.insertion.spec.toDOM?.(insertion, false)).toEqual([
+      'ins',
+      { 'aria-label': suggestionMarkupLabels.insertion },
+      0,
+    ])
+    expect(schema.marks.deletion.spec.toDOM?.(deletion, false)).toEqual([
+      'del',
+      { 'aria-label': suggestionMarkupLabels.deletion },
+      0,
+    ])
   })
 
   it('stellt den Anker ohne eigene Gestaltung dar', () => {
@@ -49,11 +59,57 @@ describe('Auszeichnungen eines Vorschlags', () => {
     expect(schema.nodes.paragraph.create().attrs.blockTypeChange).toBeNull()
   })
 
-  it('lässt den Blockart-Vorschlag aus dem Markup heraus', () => {
-    const blockTypeChange = { suggestionId: 's1', from: 'paragraph', to: 'heading3' }
+  /** Beide vorschlagbaren Blockarten tragen ihn; wer nur den Absatz nennt, übersieht die Hälfte. */
+  it.each([
+    ['p', () => schema.nodes.paragraph.create({ blockTypeChange })],
+    ['h2', () => schema.nodes.heading.create({ level: 2, blockTypeChange })],
+  ])('nennt die vorgeschlagene Blockart am %s in Worten, nicht allein über Farbe', (tag, block) => {
+    expect(block().type.spec.toDOM?.(block())).toEqual([
+      tag,
+      expect.objectContaining({ 'data-block-type-change': 'Überschrift 3' }),
+      0,
+    ])
+  })
+
+  it('benennt den Absatz eigens, der sonst keinen Namen trägt', () => {
     const paragraph = schema.nodes.paragraph.create({ blockTypeChange })
 
-    expect(schema.nodes.paragraph.spec.toDOM?.(paragraph)).toEqual(['p', {}, 0])
+    expect(schema.nodes.paragraph.spec.toDOM?.(paragraph)).toEqual([
+      'p',
+      {
+        'data-block-type-change': 'Überschrift 3',
+        'aria-label': 'Vorgeschlagene Blockart: Überschrift 3',
+      },
+      0,
+    ])
+  })
+
+  /**
+   * Eine Überschrift bezieht ihren Namen aus ihrem Inhalt. Ein Label ersetzte ihn, und in der
+   * Überschriftenliste eines Vorlesers stünde statt der Überschrift der Vorschlag.
+   */
+  it('lässt der Überschrift ihren eigenen Namen', () => {
+    const heading = schema.nodes.heading.create({ level: 2, blockTypeChange })
+
+    expect(schema.nodes.heading.spec.toDOM?.(heading)).toEqual([
+      'h2',
+      { 'data-block-type-change': 'Überschrift 3' },
+      0,
+    ])
+  })
+
+  it('lässt die Vorschlagskennung aus dem Markup heraus', () => {
+    const paragraph = schema.nodes.paragraph.create({ blockTypeChange })
+
+    expect(JSON.stringify(schema.nodes.paragraph.spec.toDOM?.(paragraph))).not.toContain('s1')
+  })
+
+  it('lässt einen Block ohne Vorschlag unangetastet', () => {
+    expect(schema.nodes.paragraph.spec.toDOM?.(schema.nodes.paragraph.create())).toEqual([
+      'p',
+      {},
+      0,
+    ])
   })
 
   it.each(markupMarkNames)('endet bei %s am Rand des Bereichs', (name) => {

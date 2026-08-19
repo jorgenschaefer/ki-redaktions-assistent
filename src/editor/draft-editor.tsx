@@ -18,7 +18,7 @@ type DraftEditorProps = {
  */
 export function DraftEditor({ editor, hint, onComment }: DraftEditorProps) {
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
+    <div className="flex min-h-0 min-w-0 flex-1 flex-col">
       {editor ? <EditorToolbar editor={editor} onComment={onComment} /> : null}
       {hint ? (
         <div className="border-rule bg-paper-raised/60 border-b px-6 py-2">

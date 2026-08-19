@@ -1,14 +1,16 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import type { AskAiState } from '@/ai/ask-ai-state'
+import type { SuggestionOnCard } from '@/suggestions/suggestion-on-card'
 import { ThreadCard } from './thread-card'
-import type { Thread } from './thread'
+import type { ThreadOnCard } from './thread'
 
-const thread: Thread = {
+const thread: ThreadOnCard = {
   id: 't1',
   quotedText: 'Baumpflege',
   createdAt: new Date('2026-08-19T10:00:00Z'),
+  anchored: true,
   suggestions: [],
   messages: [
     {
@@ -20,19 +22,28 @@ const thread: Thread = {
   ],
 }
 
-function renderCard(askAiState: AskAiState = 'ready') {
+function renderCard(askAiState: AskAiState = 'ready', card: ThreadOnCard = thread) {
   const onAskAi = vi.fn()
+  const onDecide = vi.fn()
   render(
     <ThreadCard
-      thread={thread}
+      thread={card}
       askAiState={askAiState}
       onReply={vi.fn()}
       onDelete={vi.fn()}
       onAskAi={onAskAi}
+      onDecide={onDecide}
     />,
   )
 
-  return { onAskAi }
+  return { onAskAi, onDecide }
+}
+
+const open: SuggestionOnCard = {
+  id: 's1',
+  reason: 'Weniger Jargon.',
+  change: { kind: 'delete', deletedText: 'müssen' },
+  state: 'open',
 }
 
 describe('„KI fragen“ an der Karte', () => {
@@ -65,9 +76,9 @@ describe('„KI fragen“ an der Karte', () => {
     expect(onAskAi).not.toHaveBeenCalled()
   })
 
-  /** Ein Thread ohne Anker kann nicht fragen und nennt den Grund. */
-  it('ist ohne Anker gesperrt und nennt den Grund', () => {
-    renderCard('without-anchor')
+  /** Ein Thread ohne Anker kann nicht fragen; den Grund sagt die Karte oben, einmal. */
+  it('ist ohne Anker gesperrt und sagt den Grund kein zweites Mal', () => {
+    renderCard('without-anchor', { ...thread, anchored: false })
 
     expect(screen.getByRole('button', { name: 'KI fragen' })).toBeDisabled()
     expect(screen.getByText(/Textstelle gibt es nicht mehr/)).toBeInTheDocument()
@@ -97,5 +108,52 @@ describe('„KI fragen“ an der Karte', () => {
 
     expect(screen.getByRole('button', { name: 'KI fragen' })).toBeEnabled()
     expect(screen.queryByRole('status')).not.toBeInTheDocument()
+  })
+})
+
+describe('Die Vorschläge an der Karte', () => {
+  it('stehen unter dem Verlauf, je Vorschlag einer', () => {
+    renderCard('ready', {
+      ...thread,
+      suggestions: [open, { ...open, id: 's2', reason: 'Kürzer.', state: 'rejected' }],
+    })
+
+    const entries = within(screen.getByRole('list', { name: 'Vorschläge' })).getAllByRole(
+      'listitem',
+    )
+    expect(entries).toHaveLength(2)
+    expect(entries[0]).toHaveTextContent('Weniger Jargon.')
+    expect(entries[1]).toHaveTextContent('Kürzer.')
+  })
+
+  it('reicht die Entscheidung mit Thread und Vorschlag nach außen', async () => {
+    const { onDecide } = renderCard('ready', { ...thread, suggestions: [open] })
+
+    await userEvent.click(screen.getByRole('button', { name: 'Übernehmen' }))
+
+    expect(onDecide).toHaveBeenCalledWith('t1', 's1', 'accept')
+  })
+
+  it('bleibt ohne Vorschläge ohne Liste', () => {
+    renderCard()
+
+    expect(screen.queryByRole('list', { name: 'Vorschläge' })).not.toBeInTheDocument()
+  })
+})
+
+describe('Eine Karte, deren Textstelle es nicht mehr gibt', () => {
+  /** Der Wortlaut wird gerade dann gebraucht, wenn die Stelle fort ist. */
+  it('zeigt den gespeicherten Wortlaut mit dem Hinweis, dass die Stelle fehlt', () => {
+    renderCard('ready', { ...thread, anchored: false })
+
+    const card = screen.getByRole('article', { name: 'Baumpflege' })
+    expect(within(card).getByText('Baumpflege')).toBeInTheDocument()
+    expect(within(card).getByText(/Textstelle gibt es nicht mehr/)).toBeInTheDocument()
+  })
+
+  it('sagt es an einer verankerten Karte nicht', () => {
+    renderCard()
+
+    expect(screen.queryByText(/Textstelle gibt es nicht mehr/)).not.toBeInTheDocument()
   })
 })

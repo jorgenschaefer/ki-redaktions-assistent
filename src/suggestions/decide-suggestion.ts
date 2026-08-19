@@ -7,13 +7,11 @@
  * kennen keine Datenbankzeile. Ob ein Vorschlag noch zu entscheiden ist, sagen allein seine
  * Auszeichnungen im Dokument.
  */
-import type { Mark, Node as ProseMirrorNode } from '@tiptap/pm/model'
 import type { EditorState, Transaction } from '@tiptap/pm/state'
 import { blockNodeFor, targetableBlockKindAt } from './block-kind'
 import type { DecisionSnapshot } from './suggestion'
-import { findSuggestionKind, type SuggestionKind } from './suggestion-kind'
-import type { BlockTypeChange } from './suggestion-markup'
 import { suggestionCommandMeta } from './suggestion-markup-guard'
+import { findBlockTypeChange, markedSpans, suggestionSnapshot } from './suggestion-snapshot'
 import { isSuggestionStale } from './suggestion-staleness'
 
 /**
@@ -63,21 +61,22 @@ export function rejectSuggestion(
  * Blockart-Vorschlag lässt dem Block die Art, die er **heute** hat, und ein veralteter
  * Vorschlag bleibt verwerfbar.
  */
-type Decision = 'accept' | 'reject'
+export type SuggestionDecision = 'accept' | 'reject'
 
 function decide(
   state: EditorState,
   suggestionId: string,
-  decision: Decision,
+  decision: SuggestionDecision,
 ): SuggestionDecisionOutcome {
   const accepts = decision === 'accept'
   const removed = accepts ? 'deletion' : 'insertion'
   const kept = accepts ? 'insertion' : 'deletion'
 
   // Ohne Auszeichnung im Dokument steht nichts mehr zur Entscheidung: der Vorschlag ist
-  // bereits entschieden, oder es gab ihn nie.
-  const kind = findSuggestionKind(state.doc, suggestionId)
-  if (!kind) return { ok: false, rejection: 'not-pending' }
+  // bereits entschieden, oder es gab ihn nie. Der Schnappschuss entsteht deshalb zuerst — er
+  // ist zugleich die Antwort auf die Frage, ob überhaupt etwas dasteht.
+  const snapshot = suggestionSnapshot(state.doc, suggestionId)
+  if (!snapshot) return { ok: false, rejection: 'not-pending' }
 
   // Übernehmen heißt, den Text durch den vorgeschlagenen zu ersetzen. Passt der Vorschlag
   // nicht mehr auf das, was dasteht, vernichtete das die Änderung des Redakteurs — die Sperre
@@ -93,7 +92,6 @@ function decide(
     return { ok: false, rejection: 'block-in-list-item' }
   }
 
-  const snapshot = snapshotOf(state.doc, suggestionId, kind)
   const transaction = decisionTransaction(state)
 
   if (blockTypeChange && inside !== null) {
@@ -127,83 +125,4 @@ function decide(
  */
 function decisionTransaction(state: EditorState): Transaction {
   return state.tr.setMeta(suggestionCommandMeta, true).setMeta('addToHistory', false)
-}
-
-/**
- * Der Text, der den Vorschlag kennzeichnet, aus den Auszeichnungen gelesen, solange sie noch
- * dastehen.
- */
-function snapshotOf(
-  doc: ProseMirrorNode,
-  suggestionId: string,
-  kind: SuggestionKind,
-): DecisionSnapshot {
-  const textOf = (markName: string) =>
-    markedSpans(doc, suggestionId, markName)
-      .map((span) => span.text)
-      .join('')
-
-  if (kind === 'setBlockType') {
-    const found = findBlockTypeChange(doc, suggestionId)
-    if (!found) throw new Error('Der Blockart-Vorschlag hat kein Attribut im Dokument.')
-
-    return { kind, from: found.change.from, to: found.change.to }
-  }
-
-  if (kind === 'insert') return { kind, insertedText: textOf('insertion') }
-  if (kind === 'delete') return { kind, deletedText: textOf('deletion') }
-
-  return { kind: 'replace', deletedText: textOf('deletion'), insertedText: textOf('insertion') }
-}
-
-/**
- * Die Textstücke, die eine Marke dieses Vorschlags tragen — und nur sie. Gemessen wird an den
- * Marken und nicht am Bereich zwischen ihnen: was der Nutzer dazwischen selbst geschrieben
- * hat, gehört ihm.
- */
-type MarkedSpan = { from: number; to: number; text: string; mark: Mark }
-
-function markedSpans(doc: ProseMirrorNode, suggestionId: string, markName: string): MarkedSpan[] {
-  const spans: MarkedSpan[] = []
-
-  doc.descendants((block, blockPosition) => {
-    if (!block.isTextblock) return true
-
-    block.forEach((child, offset) => {
-      const mark = child.marks.find(
-        (candidate) =>
-          candidate.type.name === markName && candidate.attrs.suggestionId === suggestionId,
-      )
-      if (!mark || !child.isText) return
-
-      const from = blockPosition + 1 + offset
-      spans.push({ from, to: from + child.nodeSize, text: child.text ?? '', mark })
-    })
-
-    return false
-  })
-
-  return spans
-}
-
-/**
- * Der Block, an dem ein Blockart-Vorschlag hängt. Er trägt als einziger keine Marke, sondern
- * ein Attribut — wer nur nach Marken sucht, übersieht ihn.
- */
-function findBlockTypeChange(
-  doc: ProseMirrorNode,
-  suggestionId: string,
-): { position: number; change: BlockTypeChange } | null {
-  let found: { position: number; change: BlockTypeChange } | null = null
-
-  doc.descendants((block, position) => {
-    if (!block.isTextblock) return true
-
-    const change = block.attrs.blockTypeChange as BlockTypeChange | null
-    if (change?.suggestionId === suggestionId) found = { position, change }
-
-    return false
-  })
-
-  return found
 }

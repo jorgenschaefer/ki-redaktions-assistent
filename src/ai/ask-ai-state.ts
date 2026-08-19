@@ -16,6 +16,10 @@ export type AskAiState =
  * haben nichts zu erklären: die Schaltfläche selbst sagt dort schon alles. Vor allem
  * `not-ready` schweigt — dass das Dokument noch nicht steht, ist kein Befund über den Text,
  * und ein Satz darüber wäre für den Bruchteil einer Sekunde zu lesen und falsch.
+ *
+ * `without-anchor` schweigt hier ebenfalls: die verlorene Textstelle betrifft die ganze Karte
+ * und steht deshalb oben an ihr, ob ein Schlüssel eingerichtet ist oder nicht. Zwei Streifen
+ * sagten denselben Satz zweimal.
  */
 export const askAiHints: Record<AskAiState, string | null> = {
   ready: null,
@@ -23,7 +27,7 @@ export const askAiHints: Record<AskAiState, string | null> = {
   'not-ready': null,
   failed: 'Die KI hat nicht geantwortet. Ihr Text ist unverändert.',
   'not-configured': 'Kein Schlüssel eingerichtet — ANTHROPIC_API_KEY gehört in .env.local.',
-  'without-anchor': 'Diese Textstelle gibt es nicht mehr; die KI hätte kein Ziel.',
+  'without-anchor': null,
 }
 
 /** Ein Fehlschlag sperrt nicht: derselbe Thread darf es noch einmal versuchen. */
