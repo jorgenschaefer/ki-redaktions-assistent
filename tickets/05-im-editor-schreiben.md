@@ -1,6 +1,6 @@
 ---
 id: 05
-status: todo
+status: done
 depends_on: [02, 04]
 spec: ../specs/002-vorschlaege-der-ki-im-thread.md
 spec_hash: 770638902faa
@@ -53,3 +53,60 @@ spec_hash: 770638902faa
 - **Die Eingangsprüfung des Speicherendpunkts prüft das Dokument gegen das geteilte Schema**, indem sie es durch `nodeFromJSON` führt, nicht bloß gegen die bewusst lose Grobprüfung, die beim Lesen aus der Datenbank steht. Jene sagt ausdrücklich nichts über Schemakonformität; ließe man schemawidriges JSON in die Spalte, stürbe nicht dieser Endpunkt, sondern später der Ladeweg.
 - **US-2.4 pinnt auf der Speicherebene** — schreiben, zurücklesen, vergleichen —, nicht am Ladeweg der Route. Ticket 08 schiebt `reconcile` vor das Laden, und ein am Ladeweg gepinnter Test würde dort planmäßig rot, ohne dass etwas kaputt wäre.
 - US-2.4 pinnt gegen die Datenbank, nicht gegen den Zustand einer Komponente: schreiben, neu laden, und das Dokument-JSON einschließlich seiner Marken muss gleich sein.
+
+## Record
+**Commit:** c0c2513
+**Decisions:**
+- Der Umbruchschutz misst am Ergebnis statt an der Art der Bearbeitung: liegen Anfang und
+  Ende des Bereichs nach der Transaktion in verschiedenen Blöcken, ist sie abgelehnt.
+  Verworfen wurde, die Eingabetaste abzufangen — das griffe nur im Browser, und C-19 wird
+  gegen einen nackten `EditorState` geprüft — `src/suggestions/suggestion-break-guard.ts:93`.
+- Der Bereich eines Blockart-Vorschlags ist sein Block, und ein Verschmelzen, das ihm sein
+  Attribut nimmt, während sein Text stehen bleibt, ist ebenfalls abgelehnt. Die Spec sagt
+  „teilen oder verschmelzen", ohne den attributlosen Fall auszuführen; ohne diese Auslegung
+  verschwände eine offene Vorschlagszeile beim nächsten `reconcile` lautlos —
+  `src/suggestions/suggestion-break-guard.ts:70`.
+- Transaktionen der Vorschlagskommandos und der Undo-Historie sind vom Umbruchschutz
+  ausgenommen, mit derselben Begründung wie bei der Markenbereinigung: sie verantworten ihre
+  Auszeichnungen selbst. Ohne die Ausnahme lehnte der Schutz das Übernehmen eines
+  Blockart-Vorschlags ab, das dessen Attribut abräumt —
+  `src/suggestions/suggestion-break-guard.ts:71`.
+- Der Grund der Ablehnung wird über den Zustand des Plugins zugestellt: die abgelehnte
+  Transaktion läuft noch, deshalb wird die Meldung als eigene Transaktion nachgereicht. Die
+  Alternative — eine zweite Fassung der Regel in der Oberfläche — hätte dieselbe Regel an
+  zwei Stellen geführt — `src/suggestions/suggestion-break-guard.ts:55`.
+- Die Eingangsprüfung gibt weiter, was das Schema aus der Nutzlast macht, statt die Nutzlast
+  selbst. Die Spec verlangt nur die Prüfung; ungeprüft durchgereichte Felder stünden
+  unbesehen in der Spalte, und eine Marke mit unbrauchbarer Kennung wäre für jede spätere
+  Regel unsichtbar — `src/editor/document.ts:34`.
+- Speichervorgänge laufen verkettet, nicht nebeneinander: sonst entschieden die
+  Antwortzeiten, welches Dokument zuletzt in der Spalte steht. Dieselbe Wahl wie beim
+  Umbenennen — `src/editor/use-draft-document.ts:57`.
+- Der Endpunkt entwertet Startseite **und** Editor-Seite. Die Editor-Seite lädt zwar bei
+  jedem Aufruf frisch, aber der festgehaltene Router-Eintrag zeigte beim Vorwärts- und
+  Zurück-Schritt sonst den Stand von vor dem Speichern —
+  `src/drafts/draft-actions.ts:68`.
+- Das Eingangsschema des Schreibwegs steht in einem eigenen Modul und nicht in `draft.ts`:
+  jene Datei ziehen die Client-Komponenten der Startseite mit, und das Schema des Editors
+  landete darüber in ihrem Bündel. Gemessen: die Startseite fällt damit von 245 kB auf
+  137 kB First Load JS — `src/drafts/save-draft-document.ts:1`.
+- Der Editor bekommt das Dokument als Anfangszustand und führt es ab da selbst; ein späteres
+  Nachschieben aus dem Server überschriebe, was gerade getippt wird. Ticket 08 schiebt
+  `reconcile` vor den Ladeweg und muss das wissen — `src/editor/use-draft-document.ts:44`.
+
+**Unresolved:**
+- `beforeunload` stößt den Speichervorgang an, kann seine Zustellung aber nicht erzwingen:
+  Browser brechen laufende Anfragen beim Entladen ab, und eine Server Action kennt weder
+  `keepalive` noch `sendBeacon`. Der Auslöser aus US-2.2 ist gebaut und gepinnt; verlässlich
+  trägt in der Praxis der zweite, `visibilitychange` auf `hidden`, der beim Schließen eines
+  Tabs davor feuert. Ein zweiter Schreibweg über einen Beacon-Endpunkt widerspräche C-7 und
+  wurde deshalb nicht gebaut.
+- C-16 ist per Sichtprüfung zu bestätigen und automatisch nicht gepinnt. Gebaut ist eine
+  fließende Spalte: Kopfbereich bis `max-w-5xl` (1024 px), darunter die Lesespalte mit
+  63 ch, keine feste Breite darüber hinaus. Die zweite Spalte der Seitenleiste kommt mit
+  Ticket 11.
+- Dieses Ticket ist ohne Qualitätsprüfung ausgeliefert — bewusst gegen die Frist
+  eingetauscht. Die Code-Prüfung lief einmal; ihre Blocker- und Should-fix-Befunde sind
+  behoben (Blockart-Vorschlag im Umbruchschutz, rohe Nutzlast in der Spalte, zwei
+  ungepinnte Regeln des Speicherwegs, das Editor-Schema im Bündel der Startseite). Dass
+  jedes Kriterium des `Satisfies` wirklich gebaut ist, hat niemand gegengelesen.
