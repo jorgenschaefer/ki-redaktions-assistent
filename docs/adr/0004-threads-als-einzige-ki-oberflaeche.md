@@ -1,8 +1,32 @@
 # ADR-0004: Threads als einzige KI-Oberfläche
 
-**Status:** Angenommen · 2026-08-18
-**Kontext-Spec:** `specs/001-editor-und-vorschlaege.md`
+**Status:** Angenommen · 2026-08-18 · **teilweise zurückgestellt 2026-08-19**
+**Kontext-Spec:** `specs/002-vorschlaege-der-ki-im-thread.md` (zuvor `001`)
 **Hängt zusammen mit:** [ADR-0003](0003-vorschlaege-als-auszeichnung-im-dokument.md)
+
+> **Nachtrag 2026-08-19 — der ankerlose Dokument-Thread wird nicht gebaut.**
+> Der Kern dieser Entscheidung gilt unverändert: die Seitenleiste ist die einzige
+> KI-Oberfläche, jeder Vorschlag gehört zu genau einem Thread, und die Begründung
+> reist mit der Änderung. Zurückgestellt ist allein der **ankerlose** Thread
+> („Ganzes Dokument"). Unter der Abgabefrist wäre er ein zweiter Thread-Typ mit
+> eigener Sortierregel, eigenem leeren Zustand und einer Zitatauflösung über das
+> ganze Dokument statt über einen Anker — für eine Wirkung, die der Redakteur auch
+> erreicht, indem er den ganzen Text markiert und diesen Thread kommentiert.
+> Ein leerer Draft ist damit keine Sackgasse mehr, sondern wird begonnen, indem
+> ein Wort geschrieben, markiert und der KI zum Ausbau gegeben wird
+> (Spec 002, C-18). Die Zurückstellung samt Wiedereinstieg steht in
+> [`specs/IDEAS.md`](../../specs/IDEAS.md) unter „Ankerloser Dokument-Thread".
+>
+> **Zwei weitere Konsequenzen unten sind überholt:**
+> „Threads werden erledigt, nicht gelöscht" — Spec 002 kennt nur Löschen, und
+> weil Verwerfen den festgeschriebenen Text unberührt lässt, kann Löschen kein
+> geschriebenes Wort vernichten (Spec 002, US-5). Erledigen und Wiederöffnen
+> liegen in `IDEAS.md`.
+> „Der Quellen- und Metadaten-Bereich bleibt eine eigene Fläche (Spec 003)" —
+> es gibt keine Spec 003. Gebraucht wird ein Ort für Quellen
+> und Metadaten; die Thread-Seitenleiste ist er, und ein Thread,
+> in dem nur der Redakteur geschrieben hat, ist die Quellenangabe. Eine eigene
+> `Source`-Entität liegt in `IDEAS.md`.
 
 ## Kontext
 
