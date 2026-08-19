@@ -1,6 +1,6 @@
 ---
 id: 10
-status: todo
+status: done
 depends_on: [08]
 spec: ../specs/002-vorschlaege-der-ki-im-thread.md
 spec_hash: 770638902faa
@@ -53,3 +53,85 @@ spec_hash: 770638902faa
 - US-6.4 braucht je einen Fall für nicht vorkommendes Zitat, mehrfach vorkommendes Zitat, Blockgrenze und Überlappung — die vier Ablehnungsgründe, die Ticket 06 unterscheidbar macht. Entscheidend ist, dass die **übrigen** Anweisungen derselben Antwort normal entstehen.
 - US-6.1 pinnt den Inhalt des Kontexts, nicht seinen Wortlaut: dass `committedText` und nicht das rohe Dokument hineingeht, ist prüfbar und wichtig — sonst sähe das Modell den Text offener Einfügungen als bereits geschrieben an.
 - C-13 pinnt mit leerer Umgebung: der Editor, die Threads und das Entscheiden funktionieren, allein „KI fragen" meldet sich als nicht eingerichtet.
+
+## Record
+**Commit:** c2c0678
+
+**Decisions:**
+- `suggestChange` gibt jetzt **seine Transaktion** neben dem Zustand heraus
+  (`src/suggestions/suggest-change.ts:53`). Die Antwort muss in einem laufenden Tiptap-Editor
+  landen, und das geht nur über `view.dispatch` — dieselbe Form, die `anchorThread`,
+  `decideSuggestion` und `deleteThread` schon haben. Verworfen: den fertigen Zustand mit
+  `view.updateState` setzen; Tiptap meldet sein `transaction`-Ereignis allein aus
+  `dispatchTransaction`, und die Seitenleiste erführe von dem neuen Dokument nie etwas.
+- Die verworfenen Anweisungen stehen **im Körper der Nachricht** und nicht daneben
+  (`src/ai/apply-ai-answer.ts:88`). Die Spec verlangt, dass der Thread sagt, welche und warum,
+  sagt aber nicht wo. Gewählt, weil von einer Antwort allein die Nachricht gespeichert wird —
+  ein Hinweis an der Karte wäre mit dem nächsten Laden fort. Verworfen: eine zweite Nachricht
+  mit `author: 'ki'`; eine Notiz über den Aufruf ist nichts, was die KI gesagt hat.
+- Die Thread-Kennung steht **einmal** am Ergebnis statt an jeder Vorschlagszeile
+  (`src/ai/apply-ai-answer.ts:31`). Das Ticket verlangt sie „jede mit der Thread-Kennung“; das
+  Modul verarbeitet genau einen Thread, und dieselbe Angabe N-mal wäre dasselbe Wissen an N
+  Stellen.
+- Frist von 90 Sekunden je Aufruf (`src/ai/ask-model.ts:30`). Die Spec nennt keine. Ohne eine
+  bliebe die Karte im Wartezustand stehen, bis jemand die Seite neu lädt — und ein Warten ohne
+  Ende ist von einem nicht gemeldeten Fehlschlag nicht zu unterscheiden.
+- Eine Antwort ohne Text wird abgewiesen, eine ohne Anweisung nicht
+  (`src/ai/ai-answer.ts:37`). Die Spec erlaubt ausdrücklich null Anweisungen, schweigt aber
+  zum leeren Antworttext; die Nachricht verlangt einen Körper, und eine leere Karte wäre
+  schlimmer als ein gemeldeter Fehlschlag.
+- Die Zustände der Karte heißen `ready`, `asking`, `failed`, `not-configured`,
+  `without-anchor` und `not-ready` (`src/ai/ask-ai-state.ts:6`); die Spec benennt keine.
+  `not-ready` kam aus der Code-Review: solange der Editor nicht steht, ist über den Anker
+  nichts bekannt, und „diese Textstelle gibt es nicht mehr“ wäre eine falsche Behauptung über
+  den Text des Redakteurs.
+- `askPhases` führt den Zustand **je Thread** (`src/editor/use-draft.ts:262`), obwohl
+  nebenläufige Anfragen über mehrere Threads ausdrücklich zurückgestellt sind. Eine einzelne
+  laufende Kennung wäre nicht einfacher, ließe aber die Schaltfläche einer zweiten Karte
+  bedienbar aussehen, ohne dass ein Druck etwas täte.
+- `generateText` mit `Output.object` statt `generateObject` (`src/ai/ask-model.ts:42`).
+  Letzteres ist in `ai` 7 als überholt gekennzeichnet und verweist auf ersteres.
+- `blockKinds` und `BlockKind` sind von den Marken zu den Blockarten gewandert
+  (`src/suggestions/block-kind.ts:9`). Befund der Code-Review: das Ticket verlangt, dass der
+  Rand zum Modell weder Marken noch ProseMirror kennt, und der Weg zu drei Zeichenketten zog
+  die ganze Markenmechanik mit herein.
+- **Nebenbefund, hier behoben:** `useEditorState` wertet seinen Selektor nicht neu aus, wenn
+  der Editor erst nach dem ersten Rendern entsteht (`src/editor/use-draft.ts:111`). Das
+  Dokument stand deshalb bis zur ersten Bearbeitung überhaupt nicht zur Verfügung — seit
+  Ticket 07 sortierte die Seitenleiste solange nicht nach der Position im Text, und hier hätte
+  jede Karte einen verlorenen Anker gemeldet. Der Stand kommt jetzt aus dem Zustand des
+  Editors, den eine Transaktion fortschreibt.
+- `saveDraft` meldet, **ob** geschrieben wurde (`src/editor/use-draft.ts:102`). Ohne das ginge
+  der Aufruf auch dann hinaus, wenn der Server einen anderen Stand vor sich hat als der
+  Redakteur, und der Modellkontext hinge an einem Dokument, das es so nicht mehr gibt.
+
+**Unresolved:**
+- Der Browser fasst **jeden** Fehlschlag des Endpunkts zu einem Kartenzustand zusammen
+  (`src/editor/use-draft.ts:299`), obwohl `AskAiFailure` vier Gründe unterscheidet. Befund der
+  Code-Review; mit Begründung stehen gelassen: `not-configured` ist durch die gesperrte
+  Schaltfläche unerreichbar, `without-anchor` durch die Prüfung vor **und** nach dem Aufruf,
+  und `invalid` wäre ein Fehler im Aufrufer. Für den Redakteur ist die Aussage in allen
+  Fällen dieselbe und wahr: die KI hat nicht geantwortet, sein Text ist unverändert. Die
+  Unterscheidung bleibt am Endpunkt, weil dessen eigene Prüfungen sie festhalten.
+- Die Orchestrierung des Fragens steht im Hook und nicht in einem Modul daneben
+  (`src/editor/use-draft.ts:288`). Befund der Code-Review; abgelehnt: ein eigener Hook bräuchte
+  Editor, Speicherweg, Thread-Änderung, Dokument, Konfiguration und Draft-Kennung als
+  Argumente und wäre eine Grenze, durch die der Aufrufer ohnehin hindurchsehen müsste. Der
+  Grund hinter dem Befund — dass sich Teile davon wegmutieren ließen — ist stattdessen mit
+  Prüfungen geschlossen.
+- Die Antwort des Modells ist in Länge und Anzahl unbegrenzt (`src/ai/ai-answer.ts:37`).
+  Befund der Code-Review; nicht gebaut: keine Nachricht dieser Anwendung ist begrenzt, und
+  eine Schranke allein für die KI wäre eine willkürliche Zahl an einer Stelle, an der sonst
+  keine steht.
+
+**Ohne Qualitätsprüfung abgegeben.** Auf ausdrückliche Anweisung lief allein die Code-Review,
+und die nur eine Runde — eine bewusste Abwägung gegen die Abgabefrist. Niemand hat also
+unabhängig geprüft, ob zu jedem zitierten Kriterium das **Richtige** gebaut wurde; geprüft
+wurde die Umsetzung, nicht die Auswahl. Die Review fand zwei Blocker (ein geworfener Fehler
+beim Anwenden ließ die Karte für immer im Wartezustand; nichts hielt fest, dass das Modell die
+**markierte Stelle** und nicht das ganze Dokument als Ziel sieht — die Mutation blieb grün) und
+neun weitere Befunde. Behoben sind beide Blocker, die ungeprüfte Frist am Endpunkt, das
+ungeprüfte Nachlesen der markierten Stelle, der falsche Ankerhinweis im ersten Rendern, die
+undeklarierte Abhängigkeit `@ai-sdk/provider`, der fehlende `server-only`-Riegel am Schlüssel,
+ein doppelter C-12-Fall und die Markenmechanik am Rand zum Modell. Drei Befunde stehen oben
+unter `Unresolved`.
