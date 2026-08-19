@@ -4,7 +4,7 @@
  */
 import { z } from 'zod'
 import { suggestionStatuses } from './suggestion'
-import { blockKinds } from './suggestion-markup'
+import { blockKinds } from './block-kind'
 
 /** Auch beim Lesen geprüft: die Spalte hält eine Zeichenkette, keine Aufzählung. */
 export const suggestionStatusSchema = z.enum(suggestionStatuses)

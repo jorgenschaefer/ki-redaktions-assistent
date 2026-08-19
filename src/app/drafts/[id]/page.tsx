@@ -1,4 +1,5 @@
 import { notFound } from 'next/navigation'
+import { isAiConfigured } from '@/ai/ask-model'
 import { loadDraft } from '@/drafts/load-draft'
 import { DraftWorkspace } from '@/editor/draft-workspace'
 
@@ -10,5 +11,6 @@ export default async function DraftPage({ params }: { params: Promise<{ id: stri
   const draft = await loadDraft(id)
   if (!draft) notFound()
 
-  return <DraftWorkspace draft={draft} />
+  // Ob ein Schlüssel dasteht, weiß allein der Server; der Browser bekommt es als Angabe gereicht.
+  return <DraftWorkspace draft={draft} aiConfigured={isAiConfigured()} />
 }

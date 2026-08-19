@@ -1,0 +1,81 @@
+/**
+ * Was das Modell zu sehen bekommt, und in welchen Worten. Der Kontext entsteht auf dem Server
+ * aus dem gespeicherten Stand — nicht aus einer zweiten, ungeprüften Kopie des Dokuments im
+ * Browser.
+ *
+ * Der Dokumenttext ist durchweg der **festgeschriebene**: sähe das Modell den Text offener
+ * Einfügungen, hielte es ihn für bereits geschrieben, und ein zurückkommendes Zitat fußte auf
+ * Zeichen, die im Text so nie standen.
+ */
+import { targetFormatLabels, type TargetFormat } from '@/drafts/draft'
+import type { MessageAuthor } from '@/threads/thread'
+
+/** Ein Gespräch, wie das Modell es liest: sein verankerter Wortlaut und sein Verlauf. */
+export type AiThreadContext = {
+  quotedText: string
+  messages: { author: MessageAuthor; body: string }[]
+}
+
+export type AiContext = {
+  targetFormat: TargetFormat
+  committedText: string
+  markedPlaceText: string
+  thread: AiThreadContext
+  /** Die Gespräche zu den übrigen Stellen des Drafts — sie sagen, was anderswo schon gilt. */
+  otherThreads: AiThreadContext[]
+}
+
+/**
+ * Die Regeln stehen getrennt vom Stoff, damit sie über alle Aufrufe eines Drafts hinweg
+ * unverändert bleiben. Sie wiederholen, was die Kommandos ohnehin erzwingen — eine Anweisung,
+ * die sie bricht, wird verworfen und der Aufruf ist umsonst gewesen.
+ */
+export const aiInstructions = [
+  'Du bist Redaktionsassistenz für kurze deutschsprachige Texte zu Stadtgrün,',
+  'Straßenbäumen, Parks und Gärten.',
+  '',
+  'Du schreibst den Text nicht neu. Du schlägst einzelne, begründete Änderungen vor.',
+  '',
+  'Regeln für jede Änderungsanweisung:',
+  '- Ändere ausschließlich Text innerhalb der markierten Stelle.',
+  '- `quote` muss **wörtlich und genau einmal** in der markierten Stelle vorkommen.',
+  '- `quote` darf keinen Zeilenumbruch enthalten: eine Änderung liegt in genau einem Absatz.',
+  '- Zwei Anweisungen derselben Antwort dürfen sich nicht überschneiden.',
+  '- `{ "type": "text" }` ersetzt `quote` durch `replacement`; ein leeres `replacement` löscht.',
+  '- `{ "type": "block" }` ändert die Blockart des Absatzes, der `quote` enthält, und lässt',
+  '  seinen Text unberührt. Mögliche Werte: `paragraph`, `heading2`, `heading3`.',
+  '- `reason` ist ein kurzer deutscher Satz, der die Änderung begründet.',
+  '',
+  'Fällt dir nichts auf, antworte mit einer leeren Liste von Anweisungen und sage es in `reply`.',
+].join('\n')
+
+export function aiPrompt(context: AiContext): string {
+  return [
+    `Zielformat des Drafts: ${targetFormatLabels[context.targetFormat]}`,
+    '',
+    section('Der Text des Drafts', context.committedText),
+    section('Die markierte Stelle, innerhalb derer du ändern darfst', context.markedPlaceText),
+    section('Das Gespräch zu dieser Stelle', conversation(context.thread)),
+    context.otherThreads.length > 0
+      ? section(
+          'Die Gespräche zu den übrigen Stellen des Drafts',
+          context.otherThreads.map(conversation).join('\n\n'),
+        )
+      : '',
+  ]
+    .filter((part) => part.length > 0)
+    .join('\n')
+}
+
+function section(heading: string, body: string): string {
+  return `## ${heading}\n\n${body}\n`
+}
+
+const authorLabels: Record<MessageAuthor, string> = { redakteur: 'Redakteur', ki: 'Du' }
+
+function conversation(thread: AiThreadContext): string {
+  return [
+    `Verankert an: „${thread.quotedText}“`,
+    ...thread.messages.map((message) => `${authorLabels[message.author]}: ${message.body}`),
+  ].join('\n')
+}

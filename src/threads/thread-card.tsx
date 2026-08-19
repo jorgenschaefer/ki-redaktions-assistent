@@ -2,7 +2,9 @@
 
 import type { FormEvent } from 'react'
 import { Button } from '@/ui/button'
+import { HintBar } from '@/ui/hint-bar'
 import { messageFieldStyles } from './message-field-styles'
+import { askAiHints, canAskAi, type AskAiState } from '@/ai/ask-ai-state'
 import type { Message, Thread } from './thread'
 
 const messageAuthorLabels: Record<Message['author'], string> = {
@@ -12,8 +14,10 @@ const messageAuthorLabels: Record<Message['author'], string> = {
 
 type ThreadCardProps = {
   thread: Thread
+  askAiState: AskAiState
   onReply: (threadId: string, body: string) => void
   onDelete: (threadId: string) => void
+  onAskAi: (threadId: string) => void
 }
 
 /**
@@ -23,7 +27,13 @@ type ThreadCardProps = {
  * Der Wortlaut ist der beim Anlegen festgehaltene und nicht der Text unter dem Anker: er wird
  * gerade dann noch gebraucht, wenn es die Stelle nicht mehr gibt.
  */
-export function ThreadCard({ thread, onReply, onDelete }: ThreadCardProps) {
+export function ThreadCard({
+  thread,
+  askAiState,
+  onReply,
+  onDelete,
+  onAskAi,
+}: ThreadCardProps) {
   function replyFromForm(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const form = event.currentTarget
@@ -55,6 +65,9 @@ export function ThreadCard({ thread, onReply, onDelete }: ThreadCardProps) {
         ))}
       </ol>
 
+      {/* Was gerade nicht geht und warum, steht dort, wo die Schaltfläche steht. */}
+      {askAiHints[askAiState] ? <HintBar>{askAiHints[askAiState]}</HintBar> : null}
+
       <form onSubmit={replyFromForm} className="flex flex-col gap-2">
         <textarea
           name="body"
@@ -68,7 +81,23 @@ export function ThreadCard({ thread, onReply, onDelete }: ThreadCardProps) {
           <Button variant="ghost" onClick={() => onDelete(thread.id)}>
             Löschen
           </Button>
-          <Button type="submit">Antworten</Button>
+          <div className="flex items-center gap-2">
+            <Button type="submit">Antworten</Button>
+            {/* Der Wartezustand tritt an ihre Stelle — ein zweites Drücken gibt es dort nicht. */}
+            {askAiState === 'asking' ? (
+              <Button variant="primary" disabled>
+                Fragt die KI …
+              </Button>
+            ) : (
+              <Button
+                variant="primary"
+                disabled={!canAskAi(askAiState)}
+                onClick={() => onAskAi(thread.id)}
+              >
+                KI fragen
+              </Button>
+            )}
+          </div>
         </div>
       </form>
     </article>

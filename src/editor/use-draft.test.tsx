@@ -3,7 +3,11 @@ import { Fragment, Slice } from '@tiptap/pm/model'
 import { TextSelection } from '@tiptap/pm/state'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Draft } from '@/drafts/draft'
+import { askAiInThreadAction } from '@/ai/ai-actions'
+import { applyAiAnswer } from '@/ai/apply-ai-answer'
 import { saveDraftAction } from '@/drafts/draft-actions'
+import { findMarkupRanges } from '@/suggestions/suggestion-range'
+import type { Thread } from '@/threads/thread'
 import { breakRejectedHint, suggestionBreakGuardKey } from '@/suggestions/suggestion-break-guard'
 import { committedText } from '@/suggestions/committed-text'
 import { findSuggestionKind } from '@/suggestions/suggestion-kind'
@@ -14,6 +18,17 @@ import { editorExtensions, editorSchema } from './extensions'
 import { useDraft } from './use-draft'
 
 vi.mock('@/drafts/draft-actions', () => ({ saveDraftAction: vi.fn() }))
+vi.mock('@/ai/ai-actions', () => ({ askAiInThreadAction: vi.fn() }))
+
+/**
+ * Die Verarbeitung bleibt die echte; sie lässt sich hier nur zusätzlich zum Scheitern
+ * bringen. `clearAllMocks` löscht Aufrufe, nicht die hinterlegte Umsetzung.
+ */
+vi.mock('@/ai/apply-ai-answer', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/ai/apply-ai-answer')>()
+
+  return { applyAiAnswer: vi.fn(actual.applyAiAnswer) }
+})
 
 /** „Baumpflege nach“, dessen erstes Wort als Löschung eines offenen Vorschlags ausgezeichnet ist. */
 const documentWithDeletion = {
@@ -89,8 +104,8 @@ beforeEach(() => {
   saveDraftActionMock.mockResolvedValue({ ok: true })
 })
 
-function renderDraft(given: Draft = draft) {
-  const rendered = renderHook(() => useDraft(given))
+function renderDraft(given: Draft = draft, aiConfigured = true) {
+  const rendered = renderHook(() => useDraft(given, aiConfigured))
   act(() => rendered.result.current.editor?.mount(document.createElement('div')))
 
   return rendered
@@ -520,5 +535,319 @@ describe('Einen Thread löschen', () => {
     expect(result.current.threads).toEqual([])
     expect(threadIdsAt(editor, 1)).toEqual([])
     expect(editor.state.doc.textContent).toBe('Baumpflege nach')
+  })
+})
+
+/** Derselbe Draft, dessen Textstelle im Dokument wirklich verankert ist. */
+const anchoredDocument = {
+  type: 'doc',
+  content: [
+    {
+      type: 'paragraph',
+      content: [
+        {
+          type: 'text',
+          marks: [{ type: 'threadAnchor', attrs: { threadId: 't1' } }],
+          text: 'Baumpflege',
+        },
+        { type: 'text', text: ' nach' },
+      ],
+    },
+  ],
+}
+
+const anchoredDraft: Draft = {
+  ...draftWithThread,
+  doc: anchoredDocument,
+}
+
+const kiAnswer = {
+  reply: 'Wie wäre „Baumverjüngung“?',
+  instructions: [
+    {
+      type: 'text' as const,
+      quote: 'Baumpflege',
+      replacement: 'Baumverjüngung',
+      reason: 'Weniger Jargon.',
+    },
+  ],
+}
+
+const askAiInThreadActionMock = vi.mocked(askAiInThreadAction)
+
+/** Die Auszeichnungen, die im Dokument stehen — je Vorschlagskennung ihre Marken. */
+function suggestionIdsIn(editor: Editor) {
+  return [...findMarkupRanges(editor.state.doc, 'suggestionId').keys()]
+}
+
+describe('Die KI in einem Thread fragen', () => {
+  beforeEach(() => askAiInThreadActionMock.mockResolvedValue({ ok: true, answer: kiAnswer }))
+
+  /** Der Server soll denselben Stand sehen wie der Redakteur. */
+  it('schreibt den Stand, bevor es das Modell ruft', async () => {
+    const { result } = renderDraft(anchoredDraft)
+    typeInto(result.current.editor!)
+
+    await act(async () => {
+      await result.current.askAi('t1')
+    })
+
+    expect(saveDraftActionMock.mock.invocationCallOrder[0]).toBeLessThan(
+      askAiInThreadActionMock.mock.invocationCallOrder[0],
+    )
+  })
+
+  it('ruft nicht, wenn der Stand sich nicht schreiben lässt', async () => {
+    saveDraftActionMock.mockResolvedValue({ ok: false })
+    const { result } = renderDraft(anchoredDraft)
+    typeInto(result.current.editor!)
+
+    await act(async () => {
+      await result.current.askAi('t1')
+    })
+
+    expect(askAiInThreadActionMock).not.toHaveBeenCalled()
+    expect(result.current.askAiState('t1')).toBe('failed')
+  })
+
+  /** Die Antwort steht im Thread, ihre Anweisungen sind zu Vorschlägen geworden. */
+  it('macht aus der Antwort eine Nachricht der KI und ihre Anweisungen zu Vorschlägen', async () => {
+    const { result } = renderDraft(anchoredDraft)
+
+    await act(async () => {
+      await result.current.askAi('t1')
+    })
+
+    const thread = result.current.threads[0]
+    expect(thread.messages.at(-1)).toMatchObject({
+      author: 'ki',
+      body: expect.stringContaining('Baumverjüngung'),
+    })
+    expect(thread.suggestions).toMatchObject([{ reason: 'Weniger Jargon.', status: 'pending' }])
+    expect(suggestionIdsIn(result.current.editor!)).toEqual(
+      thread.suggestions.map((suggestion) => suggestion.id),
+    )
+  })
+
+  /** Dokument, Nachricht und Vorschlagszeile gehen in **einem** Speichervorgang zurück. */
+  it('schreibt Dokument, Nachricht und Vorschlagszeile zusammen', async () => {
+    const { result } = renderDraft(anchoredDraft)
+
+    await act(async () => {
+      await result.current.askAi('t1')
+    })
+
+    const written = saveDraftActionMock.mock.calls.at(-1)?.[0] as {
+      doc: unknown
+      threads: Thread[]
+    }
+    // Der Vorschlag steht als Auszeichnung im geschriebenen Dokument, nicht als fertiger Text.
+    expect(JSON.stringify(written.doc)).toContain('insertion')
+    expect(JSON.stringify(written.doc)).toContain('verjüngung')
+    expect(written.threads[0].messages.at(-1)?.author).toBe('ki')
+    expect(written.threads[0].suggestions).toHaveLength(1)
+  })
+
+  /** Während des Aufrufs wartet die Karte und lässt sich nicht erneut drücken. */
+  it('zeigt den Wartezustand und verhindert ein zweites Drücken', async () => {
+    let answer = () => {}
+    askAiInThreadActionMock.mockReturnValue(
+      new Promise((resolve) => {
+        answer = () => resolve({ ok: true, answer: kiAnswer })
+      }),
+    )
+    const { result } = renderDraft(anchoredDraft)
+
+    let asking: Promise<void> = Promise.resolve()
+    await act(async () => {
+      asking = result.current.askAi('t1')
+    })
+
+    expect(result.current.askAiState('t1')).toBe('asking')
+
+    await act(async () => {
+      await result.current.askAi('t1')
+    })
+    expect(askAiInThreadActionMock).toHaveBeenCalledTimes(1)
+
+    await act(async () => {
+      answer()
+      await asking
+    })
+    expect(result.current.askAiState('t1')).toBe('ready')
+  })
+
+  /** Ein beantworteter Thread lässt sich erneut fragen. */
+  it('lässt denselben Thread erneut fragen', async () => {
+    const { result } = renderDraft(anchoredDraft)
+
+    await act(async () => {
+      await result.current.askAi('t1')
+    })
+    askAiInThreadActionMock.mockResolvedValue({
+      ok: true,
+      answer: { reply: 'Noch ein Gedanke.', instructions: [] },
+    })
+    await act(async () => {
+      await result.current.askAi('t1')
+    })
+
+    expect(result.current.threads[0].messages.at(-1)?.body).toContain('Noch ein Gedanke.')
+    expect(result.current.threads[0].messages.filter((m) => m.author === 'ki')).toHaveLength(2)
+  })
+
+  /** Ohne Schlüssel wird kein Aufruf versucht. */
+  it('sagt ohne Schlüssel, dass nichts eingerichtet ist, und ruft nicht', async () => {
+    const { result } = renderDraft(anchoredDraft, false)
+
+    await act(async () => {
+      await result.current.askAi('t1')
+    })
+
+    expect(result.current.askAiState('t1')).toBe('not-configured')
+    expect(askAiInThreadActionMock).not.toHaveBeenCalled()
+  })
+
+  /** Ohne Anker gibt es keine Stelle, in der ein Zitat aufzulösen wäre. */
+  it('sagt ohne Anker den Grund und ruft nicht', async () => {
+    const { result } = renderDraft(draftWithThread)
+
+    await act(async () => {
+      await result.current.askAi('t1')
+    })
+
+    expect(result.current.askAiState('t1')).toBe('without-anchor')
+    expect(askAiInThreadActionMock).not.toHaveBeenCalled()
+  })
+})
+
+/**
+ * Ein gescheiterter, abgebrochener oder unlesbarer Aufruf ist dasselbe Ereignis —
+ * es ist nichts entstanden, und was der Redakteur währenddessen getippt hat, gehört ihm.
+ */
+describe('Ein gescheiterter Modellaufruf', () => {
+  const fehlschlaege = [
+    {
+      name: 'ein gemeldeter Fehlschlag',
+      answer: () => Promise.resolve({ ok: false as const, reason: 'failed' as const }),
+    },
+    { name: 'eine geworfene Ausnahme', answer: () => Promise.reject(new Error('Netz weg')) },
+  ]
+
+  for (const fehlschlag of fehlschlaege) {
+    it(`lässt bei ${fehlschlag.name} Thread, Vorschläge und Auszeichnungen unverändert`, async () => {
+      askAiInThreadActionMock.mockImplementation(fehlschlag.answer)
+      const { result } = renderDraft(anchoredDraft)
+      const editor = result.current.editor!
+
+      await act(async () => {
+        const asking = result.current.askAi('t1')
+        typeInto(editor)
+        await asking
+      })
+
+      expect(result.current.askAiState('t1')).toBe('failed')
+      expect(result.current.threads[0].messages).toHaveLength(1)
+      expect(result.current.threads[0].suggestions).toEqual([])
+      expect(suggestionIdsIn(editor)).toEqual([])
+      // Das währenddessen getippte Zeichen steht noch da.
+      expect(editor.state.doc.textContent).toContain('BaumXpflege')
+    })
+  }
+
+  /**
+   * Auch das Anwenden kann scheitern — ein Kommando, dessen Auszeichnung ein Plugin
+   * wegfiltert, wirft. Ohne diesen Fang bliebe die Karte für immer im Wartezustand stehen,
+   * und nur ein Neuladen käme da wieder heraus.
+   */
+  it('lässt ein gescheitertes Anwenden nicht im Wartezustand hängen', async () => {
+    vi.mocked(applyAiAnswer).mockImplementationOnce(() => {
+      throw new Error('Das Kommando hat keine Auszeichnung gesetzt.')
+    })
+    askAiInThreadActionMock.mockResolvedValue({ ok: true, answer: kiAnswer })
+    const { result } = renderDraft(anchoredDraft)
+
+    await act(async () => {
+      await result.current.askAi('t1')
+    })
+
+    expect(result.current.askAiState('t1')).toBe('failed')
+    expect(result.current.threads[0].messages).toHaveLength(1)
+    expect(result.current.threads[0].suggestions).toEqual([])
+  })
+
+  /**
+   * Verliert der Thread seinen Anker, während gefragt wird, gibt es nichts mehr, worauf die
+   * Antwort zeigte — und geschrieben wird nichts.
+   */
+  it('wendet nichts an, wenn der Anker während des Aufrufs verschwindet', async () => {
+    askAiInThreadActionMock.mockResolvedValue({ ok: true, answer: kiAnswer })
+    const { result } = renderDraft(anchoredDraft)
+    const editor = result.current.editor!
+
+    await act(async () => {
+      const asking = result.current.askAi('t1')
+      act(() => {
+        editor.view.dispatch(editor.state.tr.delete(1, 11))
+      })
+      await asking
+    })
+
+    expect(result.current.askAiState('t1')).toBe('without-anchor')
+    expect(result.current.threads[0].messages).toHaveLength(1)
+    expect(suggestionIdsIn(editor)).toEqual([])
+  })
+})
+
+describe('Der Stand des Editors während des Aufrufs', () => {
+  /**
+   * Die markierte Stelle wird nach dem Aufruf frisch gelesen. Wer währenddessen vor die
+   * Stelle schreibt, verschiebt sie — eine vorher gemerkte Spanne deckte danach fremden Text,
+   * und das Zitat der Antwort wäre in ihr nicht mehr zu finden.
+   */
+  it('löst das Zitat in der Stelle auf, wie sie nach dem Aufruf steht', async () => {
+    let answer = () => {}
+    askAiInThreadActionMock.mockReturnValue(
+      new Promise((resolve) => {
+        answer = () => resolve({ ok: true, answer: kiAnswer })
+      }),
+    )
+    const { result } = renderDraft(anchoredDraft)
+    const editor = result.current.editor!
+
+    let asking: Promise<void> = Promise.resolve()
+    await act(async () => {
+      asking = result.current.askAi('t1')
+    })
+
+    // Ein Zeichen vor die markierte Stelle: sie rückt um eins nach hinten.
+    act(() => {
+      editor.view.dispatch(editor.state.tr.insertText('X', 1))
+    })
+
+    await act(async () => {
+      answer()
+      await asking
+    })
+
+    expect(result.current.threads[0].suggestions).toMatchObject([{ reason: 'Weniger Jargon.' }])
+    expect(editor.state.doc.textContent).toContain('XBaum')
+  })
+
+  /**
+   * Der Editor entsteht erst nach dem ersten Rendern. Steht das Dokument dabei noch nicht zur
+   * Verfügung, meldete jede Karte für einen Augenblick eine verlorene Textstelle — eine
+   * falsche und beunruhigende Aussage über den eigenen Text.
+   */
+  it('meldet einen vorhandenen Anker in keinem einzigen Rendern als verloren', () => {
+    const seen: string[] = []
+    renderHook(() => {
+      const draftState = useDraft(anchoredDraft, true)
+      seen.push(draftState.askAiState('t1'))
+
+      return draftState
+    })
+
+    expect(seen).not.toContain('without-anchor')
   })
 })

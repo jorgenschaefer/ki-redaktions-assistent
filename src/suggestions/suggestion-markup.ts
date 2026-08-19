@@ -3,6 +3,7 @@
  */
 import { Extension, Mark } from '@tiptap/core'
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model'
+import type { BlockKind } from './block-kind'
 
 /**
  * `inclusive: false` hält an den Rändern getippten Text aus dem Vorschlag heraus.
@@ -97,11 +98,6 @@ export const ThreadAnchor = Mark.create({
     return ['span', 0]
   },
 })
-
-/** Die drei Blockarten, zwischen denen ein Vorschlag wechseln kann. */
-export const blockKinds = ['paragraph', 'heading2', 'heading3'] as const
-
-export type BlockKind = (typeof blockKinds)[number]
 
 /**
  * Ein Blockart-Vorschlag steht in **einem** Attribut: entweder ein Block trägt einen

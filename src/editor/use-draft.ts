@@ -3,12 +3,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useEditor, useEditorState } from '@tiptap/react'
 import type { Editor, JSONContent } from '@tiptap/react'
+import type { Node as ProseMirrorNode } from '@tiptap/pm/model'
+import { askAiInThreadAction } from '@/ai/ai-actions'
+import { applyAiAnswer } from '@/ai/apply-ai-answer'
+import { canAskAi, type AskAiState } from '@/ai/ask-ai-state'
 import { saveDraftAction } from '@/drafts/draft-actions'
 import { suggestionBreakGuardKey } from '@/suggestions/suggestion-break-guard'
 import type { Draft, DraftSaveState } from '@/drafts/draft'
 import { anchorThread } from '@/threads/anchor-thread'
 import { deleteThread as deleteThreadFromDocument } from '@/threads/delete-thread'
-import { threadsInDocumentOrder } from '@/threads/marked-place'
+import { findMarkedPlaces, threadsInDocumentOrder } from '@/threads/marked-place'
 import type { Message, Thread } from '@/threads/thread'
 import { editorExtensions } from './extensions'
 
@@ -22,7 +26,10 @@ import { editorExtensions } from './extensions'
  * Geschrieben wird an festen Auslösern: beim Verlassen des Textfelds und bevor die Seite aus
  * dem Blick gerät. Entprelltes Schreiben während des Tippens ist ausdrücklich zurückgestellt.
  */
-export function useDraft(draft: Draft): {
+export function useDraft(
+  draft: Draft,
+  aiConfigured: boolean,
+): {
   editor: Editor | null
   saveState: DraftSaveState
   hint: string | null
@@ -30,6 +37,8 @@ export function useDraft(draft: Draft): {
   commentOnSelection: (body: string) => void
   replyToThread: (threadId: string, body: string) => void
   deleteThread: (threadId: string) => void
+  askAi: (threadId: string) => Promise<void>
+  askAiState: (threadId: string) => AskAiState
 } {
   const [saveState, setSaveState] = useState<DraftSaveState>('saved')
 
@@ -84,24 +93,48 @@ export function useDraft(draft: Draft): {
     },
 
     onBlur: () => void saveDraft(),
+
+    // Das Dokument wandert mit jeder Transaktion, und die Seitenleiste hängt daran. Bleibt der
+    // Inhalt gleich, ist es derselbe Knoten und React rendert nicht neu.
+    onTransaction: ({ editor: current }) => setChangedDoc(current.state.doc),
   })
 
-  const saveDraft = useCallback(async () => {
+  /**
+   * Wo ein Thread steht und ob er noch einen Anker hat, entscheidet das Dokument — und das
+   * wandert mit jeder Bearbeitung. Es kommt deshalb aus dem Zustand des Editors und nicht aus
+   * dem geladenen Draft.
+   */
+  const [changedDoc, setChangedDoc] = useState<ProseMirrorNode | null>(null)
+
+  // Vor der ersten Transaktion gibt es keinen gemerkten Stand; dann gilt der des Editors. Ein
+  // Nachziehen im Effekt käme zu spät — es läuft erst nach dem Zeichnen, und bis dahin sähe
+  // jede Karte einen verlorenen Anker.
+  const doc = changedDoc ?? editor?.state.doc ?? null
+
+  /**
+   * Ob geschrieben wurde, kommt zurück: der KI-Aufruf hängt daran. Er darf nicht losgehen,
+   * solange der Server einen anderen Stand vor sich hat als der Redakteur — er baute seinen
+   * Kontext sonst aus einem Dokument, das es so nicht mehr gibt.
+   */
+  const saveDraft = useCallback(async (): Promise<boolean> => {
+    let written = true
+
     async function writeDraft() {
       if (!editor || !unsavedChanges.current) return
 
-      const written = editor.getJSON()
+      const documentJson = editor.getJSON()
       unsavedChanges.current = false
 
       const result = await saveDraftAction({
         id: draft.id,
-        doc: written,
+        doc: documentJson,
         threads: currentThreads.current,
       }).catch(() => null)
 
       if (!result?.ok) {
         unsavedChanges.current = true
         setSaveState('failed')
+        written = false
 
         return
       }
@@ -111,8 +144,9 @@ export function useDraft(draft: Draft): {
     }
 
     lastWrite.current = lastWrite.current.then(writeDraft)
-
     await lastWrite.current
+
+    return written
   }, [draft.id, editor])
 
   /**
@@ -210,14 +244,91 @@ export function useDraft(draft: Draft): {
       (current && suggestionBreakGuardKey.getState(current.state)) ?? null,
   })
 
-  /**
-   * Wo ein Thread steht, entscheidet sein Anker — und der wandert mit jeder Bearbeitung. Das
-   * Dokument kommt deshalb aus dem Zustand des Editors und nicht aus dem geladenen Draft.
-   */
-  const doc = useEditorState({ editor, selector: ({ editor: current }) => current?.state.doc })
   const threadsInOrder = useMemo(
     () => (doc ? threadsInDocumentOrder(threads, doc) : threads),
     [doc, threads],
+  )
+
+  /**
+   * Was gerade läuft und was zuletzt scheiterte, je Thread. Ein Fehlschlag bleibt stehen, bis
+   * dieselbe Karte es erneut versucht — er ist das, was sie an der Stelle der Schaltfläche
+   * zeigt, und er sperrt nichts.
+   */
+  const [askPhases, setAskPhases] = useState<ReadonlyMap<string, 'asking' | 'failed'>>(new Map())
+
+  const setAskPhase = useCallback((threadId: string, phase: 'asking' | 'failed' | null) => {
+    setAskPhases((current) => {
+      const next = new Map(current)
+      if (phase) next.set(threadId, phase)
+      else next.delete(threadId)
+
+      return next
+    })
+  }, [])
+
+  /** Ein Thread ohne Ankermarke hat keine markierte Stelle mehr — und damit kein Ziel. */
+  const anchoredThreadIds = useMemo(() => new Set(doc ? findMarkedPlaces(doc).keys() : []), [doc])
+
+  const askAiStateOf = useCallback(
+    (threadId: string): AskAiState => {
+      if (!aiConfigured) return 'not-configured'
+      // Solange der Editor nicht steht, ist über den Anker nichts bekannt. „Verloren“ wäre
+      // hier eine Behauptung über den Text des Redakteurs, und eine falsche.
+      if (!doc) return 'not-ready'
+      if (!anchoredThreadIds.has(threadId)) return 'without-anchor'
+
+      return askPhases.get(threadId) ?? 'ready'
+    },
+    [aiConfigured, anchoredThreadIds, askPhases, doc],
+  )
+
+  /**
+   * Die KI in einem Thread fragen. Der Server ruft allein das Modell; angewandt wird hier,
+   * gegen den **lebenden** Zustand des Editors — deshalb bleibt das Textfeld während des
+   * Aufrufs bedienbar, und ein Fehlschlag lässt schlicht alles, wie es war.
+   */
+  const askAi = useCallback(
+    async (threadId: string) => {
+      if (!editor || !canAskAi(askAiStateOf(threadId))) return
+
+      setAskPhase(threadId, 'asking')
+
+      // Erst schreiben, dann fragen. Der Server baut seinen Kontext aus dem
+      // gespeicherten Stand, und der soll derselbe sein, den der Redakteur vor sich hat.
+      if (!(await saveDraft())) return void setAskPhase(threadId, 'failed')
+
+      const result = await askAiInThreadAction({ draftId: draft.id, threadId }).catch(() => null)
+      if (!result?.ok) return void setAskPhase(threadId, 'failed')
+
+      // Die markierte Stelle wird **nach** dem Aufruf frisch gelesen: der Redakteur hat
+      // währenddessen weitergeschrieben, und die Spanne von vorher deckte fremden Text.
+      const markedPlace = findMarkedPlaces(editor.state.doc).get(threadId)
+      if (!markedPlace) return void setAskPhase(threadId, 'failed')
+
+      try {
+        const applied = applyAiAnswer(editor.state, { id: threadId, markedPlace }, result.answer)
+        for (const transaction of applied.transactions) editor.view.dispatch(transaction)
+
+        changeThreads((current) =>
+          current.map((thread) =>
+            thread.id === applied.threadId
+              ? {
+                  ...thread,
+                  messages: [...thread.messages, applied.message],
+                  suggestions: [...thread.suggestions, ...applied.suggestions],
+                }
+              : thread,
+          ),
+        )
+
+        setAskPhase(threadId, null)
+      } catch {
+        // Auch das Anwenden kann scheitern — ein Kommando, dessen Auszeichnung ein Plugin
+        // wegfiltert, wirft. Ohne diesen Fang bliebe die Karte für immer im Wartezustand.
+        setAskPhase(threadId, 'failed')
+      }
+    },
+    [askAiStateOf, changeThreads, draft.id, editor, saveDraft, setAskPhase],
   )
 
   return {
@@ -228,6 +339,8 @@ export function useDraft(draft: Draft): {
     commentOnSelection,
     replyToThread,
     deleteThread,
+    askAi,
+    askAiState: askAiStateOf,
   }
 }
 

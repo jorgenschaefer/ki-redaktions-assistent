@@ -2,6 +2,7 @@ import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Draft } from '@/drafts/draft'
+import { askAiInThreadAction } from '@/ai/ai-actions'
 import { renameDraftAction, saveDraftAction } from '@/drafts/draft-actions'
 import { DraftWorkspace } from './draft-workspace'
 
@@ -9,6 +10,7 @@ vi.mock('@/drafts/draft-actions', () => ({
   renameDraftAction: vi.fn(),
   saveDraftAction: vi.fn(),
 }))
+vi.mock('@/ai/ai-actions', () => ({ askAiInThreadAction: vi.fn() }))
 
 const draft: Draft = {
   id: 'draft-1',
@@ -20,6 +22,24 @@ const draft: Draft = {
     content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Das Süd-Tor-Beet' }] }],
   },
   threads: [],
+}
+
+/** Dieselbe Textstelle, im Dokument wirklich verankert. */
+const anchoredDocument = {
+  type: 'doc',
+  content: [
+    {
+      type: 'paragraph',
+      content: [
+        { type: 'text', text: 'Das ' },
+        {
+          type: 'text',
+          marks: [{ type: 'threadAnchor', attrs: { threadId: 't1' } }],
+          text: 'Süd-Tor-Beet',
+        },
+      ],
+    },
+  ],
 }
 
 /** Derselbe Draft, dessen Textstelle schon kommentiert ist. */
@@ -51,7 +71,7 @@ beforeEach(() => {
 
 describe('Arbeitsfläche eines Drafts', () => {
   it('zeigt Kopfbereich, Werkzeugleiste und den geladenen Text', () => {
-    render(<DraftWorkspace draft={draft} />)
+    render(<DraftWorkspace draft={draft} aiConfigured />)
 
     expect(screen.getByLabelText('Titel')).toHaveValue('Baumpflege im Süd-Tor-Beet')
     expect(screen.getByRole('toolbar', { name: 'Textgestaltung und Kommentare' })).toBeInTheDocument()
@@ -60,20 +80,20 @@ describe('Arbeitsfläche eines Drafts', () => {
 
   /** Das Textfeld ist die Hauptsache der Seite und braucht einen Namen, der das sagt. */
   it('gibt dem Textfeld einen Namen und lässt darin schreiben', () => {
-    render(<DraftWorkspace draft={draft} />)
+    render(<DraftWorkspace draft={draft} aiConfigured />)
 
     const document = screen.getByLabelText('Dokument')
     expect(document).toHaveAttribute('contenteditable', 'true')
   })
 
   it('nennt den Speicherstand im Kopfbereich', () => {
-    render(<DraftWorkspace draft={draft} />)
+    render(<DraftWorkspace draft={draft} aiConfigured />)
 
     expect(screen.getByRole('status')).toHaveTextContent('Gespeichert')
   })
 
   it('erklärt in der Seitenleiste, wie man ohne Threads beginnt', () => {
-    render(<DraftWorkspace draft={draft} />)
+    render(<DraftWorkspace draft={draft} aiConfigured />)
 
     expect(screen.getByRole('complementary', { name: 'Threads' })).toHaveTextContent(
       /markieren.*kommentieren/i,
@@ -81,7 +101,7 @@ describe('Arbeitsfläche eines Drafts', () => {
   })
 
   it('zeigt die geladenen Threads als Karten in der Seitenleiste', () => {
-    render(<DraftWorkspace draft={draftWithThread} />)
+    render(<DraftWorkspace draft={draftWithThread} aiConfigured />)
 
     const card = screen.getByRole('article', { name: 'Süd-Tor-Beet' })
     expect(within(card).getByText('Klingt zu technisch.')).toBeInTheDocument()
@@ -89,7 +109,7 @@ describe('Arbeitsfläche eines Drafts', () => {
 
   /** Der ganze Weg: markieren, kommentieren, und die Karte steht daneben. */
   it('legt aus einer markierten Textstelle einen Thread an', async () => {
-    render(<DraftWorkspace draft={draft} />)
+    render(<DraftWorkspace draft={draft} aiConfigured />)
     await selectWholeDocument()
 
     await userEvent.click(screen.getByRole('button', { name: 'Kommentieren' }))
@@ -103,7 +123,7 @@ describe('Arbeitsfläche eines Drafts', () => {
 
 describe('Threads in der Seitenleiste', () => {
   it('hängt eine Antwort an den Verlauf der Karte an', async () => {
-    render(<DraftWorkspace draft={draftWithThread} />)
+    render(<DraftWorkspace draft={draftWithThread} aiConfigured />)
     const card = screen.getByRole('article', { name: 'Süd-Tor-Beet' })
 
     await userEvent.type(within(card).getByLabelText('Antwort'), 'Vielleicht „Frühlingsbeet“?')
@@ -115,7 +135,7 @@ describe('Threads in der Seitenleiste', () => {
 
   /** Löschen fragt nicht nach — es kann kein geschriebenes Wort vernichten. */
   it('nimmt die Karte ohne Rückfrage und lässt den Text stehen', async () => {
-    render(<DraftWorkspace draft={draftWithThread} />)
+    render(<DraftWorkspace draft={draftWithThread} aiConfigured />)
     const card = screen.getByRole('article', { name: 'Süd-Tor-Beet' })
 
     await userEvent.click(within(card).getByRole('button', { name: 'Löschen' }))
@@ -134,3 +154,53 @@ async function selectWholeDocument() {
   screen.getByLabelText('Dokument').focus()
   await userEvent.keyboard('{Control>}a{/Control}')
 }
+
+/**
+ * Der ganze Weg im Browser: drücken, die Antwort kommt, und sie steht als Nachricht der KI
+ * in der Karte, während ihr Vorschlag als Diff im Text erscheint.
+ */
+describe('Die KI in einem Thread fragen', () => {
+  const anchoredDraft: Draft = { ...draftWithThread, doc: anchoredDocument }
+
+  it('macht aus der Antwort eine Nachricht der KI und einen Vorschlag im Text', async () => {
+    vi.mocked(askAiInThreadAction).mockResolvedValue({
+      ok: true,
+      answer: {
+        reply: 'Wie wäre „Frühlingsbeet“?',
+        instructions: [
+          {
+            type: 'text',
+            quote: 'Süd-Tor-Beet',
+            replacement: 'Frühlingsbeet',
+            reason: 'Weniger Jargon.',
+          },
+        ],
+      },
+    })
+    render(<DraftWorkspace draft={anchoredDraft} aiConfigured />)
+    const card = screen.getByRole('article', { name: 'Süd-Tor-Beet' })
+
+    await userEvent.click(within(card).getByRole('button', { name: 'KI fragen' }))
+
+    expect(within(card).getByText(/Frühlingsbeet/)).toBeInTheDocument()
+    expect(within(card).getByText('KI')).toBeInTheDocument()
+    // Der gemeinsame Ausgang „etz“ ist abgeschnitten: der Diff zeigt, was sich wirklich ändert.
+    const text = screen.getByLabelText('Dokument')
+    expect(text.querySelector('del')).toHaveTextContent('Süd-Tor-B')
+    expect(text.querySelector('ins')).toHaveTextContent('Frühlingsb')
+  })
+
+  /** Ein Fehlschlag lässt Karte und Text, wie sie waren, und sagt es an der Karte. */
+  it('lässt einen Fehlschlag Karte und Text unverändert', async () => {
+    vi.mocked(askAiInThreadAction).mockResolvedValue({ ok: false, reason: 'failed' })
+    render(<DraftWorkspace draft={anchoredDraft} aiConfigured />)
+    const card = screen.getByRole('article', { name: 'Süd-Tor-Beet' })
+
+    await userEvent.click(within(card).getByRole('button', { name: 'KI fragen' }))
+
+    expect(within(card).getByText(/nicht geantwortet/)).toBeInTheDocument()
+    expect(within(card).queryByText('KI')).not.toBeInTheDocument()
+    expect(screen.getByLabelText('Dokument').querySelector('ins')).toBeNull()
+    expect(screen.getByLabelText('Dokument')).toHaveTextContent('Das Süd-Tor-Beet')
+  })
+})

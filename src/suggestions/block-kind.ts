@@ -4,7 +4,15 @@
  * `heading3` als eigene Arten, das Schema kennt einen Überschriftsknoten mit einer Stufe.
  */
 import type { Attrs, NodeType, Node as ProseMirrorNode, Schema } from '@tiptap/pm/model'
-import type { BlockKind } from './suggestion-markup'
+
+/**
+ * Die drei Blockarten, zwischen denen ein Vorschlag wechseln kann. Sie stehen hier und nicht
+ * bei den Marken: es ist Domänenvokabular, das auch der Rand zum Modell braucht — und der darf
+ * die Markenmechanik nicht mitziehen.
+ */
+export const blockKinds = ['paragraph', 'heading2', 'heading3'] as const
+
+export type BlockKind = (typeof blockKinds)[number]
 
 /**
  * Die Blockart, die ein Vorschlag an dieser Stelle setzen dürfte. Zielfähig ist allein ein

@@ -29,7 +29,45 @@ const draft: Draft = {
   threads: [],
 }
 
-beforeEach(() => vi.clearAllMocks())
+const threadedDraft = (): Draft => ({
+  ...draft,
+  doc: {
+    type: 'doc',
+    content: [
+      {
+        type: 'paragraph',
+        content: [
+          {
+            type: 'text',
+            marks: [{ type: 'threadAnchor', attrs: { threadId: 't1' } }],
+            text: 'Das Süd-Tor-Beet',
+          },
+        ],
+      },
+    ],
+  },
+  threads: [
+    {
+      id: 't1',
+      quotedText: 'Das Süd-Tor-Beet',
+      createdAt: new Date('2026-08-19T10:00:00Z'),
+      suggestions: [],
+      messages: [
+        {
+          id: 'm1',
+          author: 'redakteur',
+          body: 'Klingt zu technisch.',
+          createdAt: new Date('2026-08-19T10:00:00Z'),
+        },
+      ],
+    },
+  ],
+})
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  vi.unstubAllEnvs()
+})
 
 describe('Editor-Seite eines Drafts', () => {
   it('lädt den abgeglichenen Draft serverseitig und zeigt seinen Kopfbereich', async () => {
@@ -53,6 +91,33 @@ describe('Editor-Seite eines Drafts', () => {
 
   it('wird bei jedem Aufruf gerendert, statt beim Bauen vorgerendert', () => {
     expect(dynamic).toBe('force-dynamic')
+  })
+
+  /**
+   * Ob ein Schlüssel dasteht, weiß allein der Server. Ohne ihn bleibt alles bedienbar
+   * und allein „KI fragen“ meldet sich als nicht eingerichtet.
+   */
+  it('sagt der Arbeitsfläche mit leerer Umgebung, dass kein Schlüssel eingerichtet ist', async () => {
+    vi.stubEnv('ANTHROPIC_API_KEY', '')
+    loadDraftMock.mockResolvedValue(threadedDraft())
+
+    render(await DraftPage({ params: Promise.resolve({ id: 'draft-1' }) }))
+
+    expect(screen.getByRole('button', { name: 'KI fragen' })).toBeDisabled()
+    expect(screen.getByText(/ANTHROPIC_API_KEY/)).toBeInTheDocument()
+    // Bedienbar bleibt der Rest: Text, Werkzeugleiste, Antwortfeld und Löschen.
+    expect(screen.getByLabelText('Dokument')).toHaveTextContent('Das Süd-Tor-Beet')
+    expect(screen.getByRole('button', { name: 'Antworten' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Löschen' })).toBeEnabled()
+  })
+
+  it('sagt der Arbeitsfläche mit Schlüssel, dass gefragt werden kann', async () => {
+    vi.stubEnv('ANTHROPIC_API_KEY', 'sk-test')
+    loadDraftMock.mockResolvedValue(threadedDraft())
+
+    render(await DraftPage({ params: Promise.resolve({ id: 'draft-1' }) }))
+
+    expect(screen.getByRole('button', { name: 'KI fragen' })).toBeEnabled()
   })
 
   it('meldet einen unbekannten Draft als nicht gefunden', async () => {

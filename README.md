@@ -29,6 +29,8 @@ ANTHROPIC_API_KEY=
 AI_MODEL=                # optional, Standard: claude-opus-5
 ```
 
+Ohne diese Datei bleibt die Anwendung vollständig bedienbar: „KI fragen“ steht dann an der Karte, ist sichtbar gesperrt und nennt den fehlenden Schlüssel als Grund, statt beim Drücken zu scheitern. Der Server liest den Schlüssel und schickt ihn nie in den Browser — dieser erfährt allein, *ob* einer eingerichtet ist.
+
 ## Priorisierung
 
 Gebaut wird **eine** Spec: [Spec 002 — Vorschläge der KI im Thread](specs/002-vorschlaege-der-ki-im-thread.md). Sie beschreibt den Ausschnitt, der zusammen ein vorführbares Ganzes ergibt: schreiben, eine Stelle markieren und kommentieren, die KI fragen, ihre begründeten Änderungen als Diff im Text sehen und einzeln übernehmen oder verwerfen.

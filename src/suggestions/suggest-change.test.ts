@@ -534,3 +534,23 @@ describe('Mehrere Anweisungen einer Antwort', () => {
     expect(rejectedWith(state, outcome)).toBe('no-change')
   })
 })
+
+/**
+ * Der Editor muss jede Änderung als Transaktion an seine Ansicht schicken: ein fertiger
+ * Zustand, den er von außen gesetzt bekäme, ginge an seinen Zuhörern vorbei — die Karte
+ * neben dem Text erführe nie, dass sich das Dokument bewegt hat.
+ */
+describe('Der Weg des Kommandos in einen laufenden Editor', () => {
+  it('gibt seine Transaktion mit heraus', () => {
+    const state = stateWith(paragraph(text(satz)))
+    const outcome = created(
+      suggestChange(
+        state,
+        { type: 'text', quote: 'müssen', replacement: 'sollen', reason: 'Höflicher.' },
+        ersterAbsatz,
+      ),
+    )
+
+    expect(state.apply(outcome.transaction).doc.toJSON()).toEqual(outcome.state.doc.toJSON())
+  })
+})

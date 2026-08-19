@@ -1,5 +1,6 @@
 import { render, screen, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
+import type { AskAiState } from '@/ai/ask-ai-state'
 import type { Thread } from './thread'
 import { ThreadSidebar } from './thread-sidebar'
 
@@ -15,12 +16,21 @@ function thread(id: string, body: string): Thread {
   }
 }
 
-function renderSidebar(threads: Thread[]) {
+function renderSidebar(threads: Thread[], askAiState: (threadId: string) => AskAiState = () => 'ready') {
   const onReply = vi.fn()
   const onDelete = vi.fn()
-  render(<ThreadSidebar threads={threads} onReply={onReply} onDelete={onDelete} />)
+  const onAskAi = vi.fn()
+  render(
+    <ThreadSidebar
+      threads={threads}
+      askAiState={askAiState}
+      onReply={onReply}
+      onDelete={onDelete}
+      onAskAi={onAskAi}
+    />,
+  )
 
-  return { onReply, onDelete }
+  return { onReply, onDelete, onAskAi }
 }
 
 describe('Seitenleiste der Threads', () => {
@@ -38,6 +48,17 @@ describe('Seitenleiste der Threads', () => {
     const card = screen.getByRole('article', { name: 'Wortlaut t1' })
     expect(within(card).getByText('Klingt zu technisch.')).toBeInTheDocument()
     expect(within(card).getByText('Redakteur')).toBeInTheDocument()
+  })
+
+  /** Jede Karte hat ihren eigenen Zustand: der Anker der einen sagt nichts über die andere. */
+  it('reicht jeder Karte ihren eigenen KI-Zustand', () => {
+    renderSidebar([thread('t1', 'Erster'), thread('t2', 'Zweiter')], (threadId) =>
+      threadId === 't1' ? 'ready' : 'without-anchor',
+    )
+
+    const [first, second] = screen.getAllByRole('article')
+    expect(within(first).getByRole('button', { name: 'KI fragen' })).toBeEnabled()
+    expect(within(second).getByRole('button', { name: 'KI fragen' })).toBeDisabled()
   })
 
   /** Die Reihenfolge kommt von außen: sie folgt der Position im Text, nicht der Liste. */

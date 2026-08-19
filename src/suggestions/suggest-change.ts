@@ -13,7 +13,7 @@ import type { EditorState, Transaction } from '@tiptap/pm/state'
 import { targetableBlockKindAt } from './block-kind'
 import { committedText, committedTextProjection } from './committed-text'
 import { findSuggestionKind, type SuggestionKind } from './suggestion-kind'
-import type { BlockKind } from './suggestion-markup'
+import type { BlockKind } from './block-kind'
 import { suggestionCommandMeta } from './suggestion-markup-guard'
 import { findMarkupRanges, type DocumentRange } from './suggestion-range'
 
@@ -49,9 +49,19 @@ export type ChangeRejection =
  * nächste Anweisung derselben Antwort wird gegen den Stand **nach** dieser geprüft und
  * suchte ihr Zitat sonst in einer Spanne, die den Text nicht mehr deckt — und bekäme „Zitat
  * nicht gefunden“ für ein Zitat, das dasteht.
+ *
+ * Der Zustand steht neben der Transaktion, weil beide gebraucht werden: die nächste Anweisung
+ * wird gegen den Zustand geprüft, und ein laufender Editor muss die Transaktion an seine
+ * Ansicht schicken — ein von außen gesetzter Zustand ginge an seinen Zuhörern vorbei.
  */
 export type SuggestChangeOutcome =
-  | { ok: true; state: EditorState; markedPlace: DocumentRange; suggestion: NewSuggestion }
+  | {
+      ok: true
+      state: EditorState
+      transaction: Transaction
+      markedPlace: DocumentRange
+      suggestion: NewSuggestion
+    }
   | { ok: false; rejection: ChangeRejection }
 
 /**
@@ -240,6 +250,7 @@ function created(
   return {
     ok: true,
     state,
+    transaction,
     markedPlace: grownWith(of.markedPlace, transaction),
     suggestion: { id: of.suggestionId, kind, reason: of.reason },
   }

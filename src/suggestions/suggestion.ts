@@ -3,7 +3,7 @@
  * Ausgangsblockart und Vorhandensein eines offenen Vorschlags stehen im Dokument; hier steht
  * allein, was nach dem Schreiben nicht mehr zurückgenommen wird.
  */
-import type { BlockKind } from './suggestion-markup'
+import type { BlockKind } from './block-kind'
 
 export const suggestionStatuses = ['pending', 'accepted', 'rejected'] as const
 

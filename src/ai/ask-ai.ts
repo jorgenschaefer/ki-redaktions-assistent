@@ -1,0 +1,93 @@
+/**
+ * Die KI in einem Thread fragen: der Kontext entsteht hier, auf dem Server, aus dem
+ * gespeicherten Stand — nicht aus einer zweiten Kopie des Dokuments im Browser, die niemand
+ * geprüft hat.
+ *
+ * **Geschrieben wird nichts.** Der Aufruf gibt Antworttext und geprüfte Anweisungen zurück;
+ * angewandt werden sie im Browser gegen den lebenden Zustand des Editors. Deshalb ist ein
+ * Fehlschlag hier folgenlos: es wurde nie etwas angewandt.
+ */
+import type { LanguageModel } from 'ai'
+import { z } from 'zod'
+import { getDraftById } from '@/drafts/draft-storage'
+import { draftIdSchema } from '@/drafts/draft'
+import { editorSchema } from '@/editor/extensions'
+import { committedText } from '@/suggestions/committed-text'
+import { findMarkedPlaces } from '@/threads/marked-place'
+import type { Thread } from '@/threads/thread'
+import type { AiAnswer } from './ai-answer'
+import type { AiContext, AiThreadContext } from './ai-context'
+import { askModelForChanges } from './ask-model'
+
+/** Die Kennungen kommen aus der geladenen Seite; geprüft werden sie trotzdem. */
+export const askAiSchema = z.object({
+  draftId: draftIdSchema,
+  threadId: z.string({ error: 'Die Kennung des Threads fehlt.' }).trim().min(1),
+})
+
+export type AskAi = z.infer<typeof askAiSchema>
+
+/**
+ * `without-anchor` ist keine Störung, sondern ein Zustand: der Redakteur hat die Textstelle
+ * weggeschrieben, und es gibt keine Spanne mehr, in der ein Zitat aufzulösen wäre.
+ */
+export type AskAiFailure = 'invalid' | 'not-configured' | 'without-anchor' | 'failed'
+
+export type AskAiResult = { ok: true; answer: AiAnswer } | { ok: false; reason: AskAiFailure }
+
+export async function askAiInThread(
+  asked: AskAi,
+  model: LanguageModel,
+  signal?: AbortSignal,
+): Promise<AskAiResult> {
+  const context = await aiContextOf(asked)
+  if (!context.ok) return context
+
+  try {
+    return { ok: true, answer: await askModelForChanges(model, context.context, signal) }
+  } catch {
+    // Ein Fehlschlag, eine Zeitüberschreitung und eine unlesbare Antwort sind dasselbe
+    // Ereignis für den Redakteur: es ist nichts entstanden, und nichts hat sich geändert.
+    return { ok: false, reason: 'failed' }
+  }
+}
+
+type AiContextOutcome =
+  | { ok: true; context: AiContext }
+  | { ok: false; reason: Extract<AskAiFailure, 'invalid' | 'without-anchor'> }
+
+/**
+ * Der Kontext steht **vor** dem Aufruf fest: fehlt der Thread oder seine markierte Stelle,
+ * wird gar nicht erst gefragt. Ein Aufruf ohne Ziel kostet nur Zeit und Geld.
+ */
+async function aiContextOf(asked: AskAi): Promise<AiContextOutcome> {
+  const draft = await getDraftById(asked.draftId)
+  if (!draft) return { ok: false, reason: 'invalid' }
+
+  const thread = draft.threads.find((candidate) => candidate.id === asked.threadId)
+  if (!thread) return { ok: false, reason: 'invalid' }
+
+  const doc = editorSchema.nodeFromJSON(draft.doc)
+  const markedPlace = findMarkedPlaces(doc).get(thread.id)
+  if (!markedPlace) return { ok: false, reason: 'without-anchor' }
+
+  return {
+    ok: true,
+    context: {
+      targetFormat: draft.targetFormat,
+      committedText: committedText(doc),
+      markedPlaceText: committedText(doc, markedPlace),
+      thread: asConversation(thread),
+      otherThreads: draft.threads
+        .filter((candidate) => candidate.id !== thread.id)
+        .map(asConversation),
+    },
+  }
+}
+
+function asConversation(thread: Thread): AiThreadContext {
+  return {
+    quotedText: thread.quotedText,
+    messages: thread.messages.map((message) => ({ author: message.author, body: message.body })),
+  }
+}

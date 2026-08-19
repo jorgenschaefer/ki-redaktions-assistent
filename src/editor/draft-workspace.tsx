@@ -8,14 +8,29 @@ import { ThreadSidebar } from '@/threads/thread-sidebar'
 import { DraftEditor } from './draft-editor'
 import { useDraft } from './use-draft'
 
+type DraftWorkspaceProps = {
+  draft: Draft
+  /** Ob ein Schlüssel eingerichtet ist — der Browser kann das nicht wissen, der Server schon. */
+  aiConfigured: boolean
+}
+
 /**
  * Die Arbeitsfläche der Editor-Seite: der Kopfbereich über zwei Spalten — links der Text,
  * rechts die Threads dazu. Der Speicherstand entsteht beim Schreiben und wird oben angesagt,
  * deshalb liegt er hier und nicht im Kopfbereich selbst, der ihn nur zeigt.
  */
-export function DraftWorkspace({ draft }: { draft: Draft }) {
-  const { editor, saveState, hint, threads, commentOnSelection, replyToThread, deleteThread } =
-    useDraft(draft)
+export function DraftWorkspace({ draft, aiConfigured }: DraftWorkspaceProps) {
+  const {
+    editor,
+    saveState,
+    hint,
+    threads,
+    commentOnSelection,
+    replyToThread,
+    deleteThread,
+    askAi,
+    askAiState,
+  } = useDraft(draft, aiConfigured)
 
   const [commenting, setCommenting] = useState(false)
 
@@ -24,7 +39,13 @@ export function DraftWorkspace({ draft }: { draft: Draft }) {
       <DraftHeader draft={draft} saveState={saveState} />
       <main className="flex min-h-0 flex-1">
         <DraftEditor editor={editor} hint={hint} onComment={() => setCommenting(true)} />
-        <ThreadSidebar threads={threads} onReply={replyToThread} onDelete={deleteThread} />
+        <ThreadSidebar
+          threads={threads}
+          askAiState={askAiState}
+          onReply={replyToThread}
+          onDelete={deleteThread}
+          onAskAi={(threadId) => void askAi(threadId)}
+        />
       </main>
 
       <CommentDialog
