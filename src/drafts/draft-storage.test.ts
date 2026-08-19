@@ -2,15 +2,16 @@ import { describe, expect, it } from 'vitest'
 import '@/db/test-database'
 import { prisma } from '@/db/prisma'
 import type { NewDraft, RenameDraft } from './draft'
-import type { SaveDraftDocument } from './save-draft-document'
+import type { SaveDraft } from './save-draft'
 import { createEmptyDocument } from '@/editor/document'
+import type { Thread } from '@/threads/thread'
 import {
   createDraftRecord,
   deleteDraftRecord,
   getDraftById,
   getDraftsByLastChange,
   renameDraftRecord,
-  saveDraftDocumentRecord,
+  saveDraftRecord,
 } from './draft-storage'
 
 const emptyDocument = createEmptyDocument()
@@ -41,6 +42,32 @@ const markedDocument = {
       ],
     },
   ],
+}
+
+/** Ein Thread, wie ihn der Browser nach dem Kommentieren einer Textstelle mitschickt. */
+const thread: Thread = {
+  id: 't1',
+  quotedText: 'Süd-Tor-Beet',
+  createdAt: new Date('2026-08-19T10:00:00Z'),
+  messages: [
+    {
+      id: 'm1',
+      author: 'redakteur',
+      body: 'Klingt zu technisch.',
+      createdAt: new Date('2026-08-19T10:00:00Z'),
+    },
+  ],
+}
+
+/** Ein Draft, dessen Stand samt Thread schon in der Datenbank steht. */
+async function createExistingDraftWith(existing: Thread) {
+  const created = await createDraftRecord(
+    { title: 'Baumpflege', targetFormat: 'linkedin-post' },
+    emptyDocument,
+  )
+  await saveDraftRecord({ id: created.id, doc: markedDocument, threads: [existing] })
+
+  return created
 }
 
 describe('Draft-Datenzugriff', () => {
@@ -246,22 +273,23 @@ describe('Dokument eines Drafts speichern', () => {
       emptyDocument,
     )
 
-    await saveDraftDocumentRecord({ id: created.id, doc: markedDocument })
+    await saveDraftRecord({ id: created.id, doc: markedDocument, threads: [] })
 
     expect((await getDraftById(created.id))?.doc).toEqual(markedDocument)
   })
 
-  it('schreibt nur das Dokument — nichts sonst', async () => {
+  it('schreibt nur den Stand des Drafts — nichts sonst', async () => {
     const created = await createDraftRecord(
       { title: 'Baumpflege', targetFormat: 'linkedin-post' },
       emptyDocument,
     )
 
-    await saveDraftDocumentRecord({
+    await saveDraftRecord({
       id: created.id,
       doc: markedDocument,
+      threads: [],
       title: 'untergeschoben',
-    } as SaveDraftDocument)
+    } as SaveDraft)
 
     expect(await getDraftById(created.id)).toMatchObject({
       title: 'Baumpflege',
@@ -272,26 +300,140 @@ describe('Dokument eines Drafts speichern', () => {
 
   it('meldet einen unbekannten Draft laut, statt still nichts zu tun', async () => {
     await expect(
-      saveDraftDocumentRecord({ id: 'gibtesnicht', doc: emptyDocument }),
+      saveDraftRecord({ id: 'gibtesnicht', doc: emptyDocument, threads: [] }),
     ).rejects.toThrow()
   })
-})
 
-describe('Draft löschen', () => {
-  /**
-   * Der Draft ist die Aggregatwurzel: was an ihm hängt, fällt mit ihm. Sobald Threads,
-   * Nachrichten und Vorschläge im Datenmodell stehen, gehört je ein Kind in diesen Test —
-   * bis dahin belegt er die Wurzel allein.
-   */
-  it('nimmt beim Löschen alles mit, was am Draft hängt', async () => {
+  it('schreibt Threads und Nachrichten am Draft', async () => {
     const created = await createDraftRecord(
       { title: 'Baumpflege', targetFormat: 'linkedin-post' },
       emptyDocument,
     )
 
+    await saveDraftRecord({ id: created.id, doc: markedDocument, threads: [thread] })
+
+    expect((await getDraftById(created.id))?.threads).toEqual([thread])
+  })
+
+  /** Antworten hängen chronologisch hinten an. */
+  it('hängt eine neue Nachricht an den Verlauf an', async () => {
+    const created = await createExistingDraftWith(thread)
+    const reply = {
+      id: 'm2',
+      author: 'ki',
+      body: 'Kürzer geht auch.',
+      createdAt: new Date('2026-08-19T11:00:00Z'),
+    } as const
+
+    await saveDraftRecord({
+      id: created.id,
+      doc: markedDocument,
+      threads: [{ ...thread, messages: [...thread.messages, reply] }],
+    })
+
+    expect((await getDraftById(created.id))?.threads[0].messages).toEqual([
+      ...thread.messages,
+      reply,
+    ])
+  })
+
+  /** Eine geschriebene Nachricht ist unveränderlich — auch gegen eine zweite Nutzlast. */
+  it('schreibt eine bestehende Nachricht nicht fort', async () => {
+    const created = await createExistingDraftWith(thread)
+
+    await saveDraftRecord({
+      id: created.id,
+      doc: markedDocument,
+      threads: [
+        { ...thread, messages: [{ ...thread.messages[0], body: 'nachträglich geändert' }] },
+      ],
+    })
+
+    expect((await getDraftById(created.id))?.threads[0].messages[0].body).toBe(
+      'Klingt zu technisch.',
+    )
+  })
+
+  /** Ein gelöschter Thread kommt nicht mehr mit — samt seinen Nachrichten. */
+  it('löscht einen Thread, der nicht mehr mitkommt', async () => {
+    const created = await createExistingDraftWith(thread)
+
+    await saveDraftRecord({ id: created.id, doc: markedDocument, threads: [] })
+
+    expect((await getDraftById(created.id))?.threads).toEqual([])
+    expect(await prisma.message.count()).toBe(0)
+  })
+
+  /**
+   * Threads gehören genau einem Draft. Eine Nutzlast, die die Kennung eines fremden Threads
+   * trägt, darf ihn nicht greifen — sonst hinge die untergeschobene Nachricht am fremden
+   * Gespräch, während der Endpunkt Gelingen meldete.
+   */
+  it('greift keinen Thread, der an einem anderen Draft hängt', async () => {
+    const owner = await createExistingDraftWith(thread)
+    const other = await createDraftRecord(
+      { title: 'Fremder Entwurf', targetFormat: 'linkedin-post' },
+      emptyDocument,
+    )
+
+    await expect(
+      saveDraftRecord({
+        id: other.id,
+        doc: markedDocument,
+        threads: [
+          {
+            ...thread,
+            messages: [
+              ...thread.messages,
+              {
+                id: 'm-fremd',
+                author: 'ki',
+                body: 'untergeschoben',
+                createdAt: new Date('2026-08-19T12:00:00Z'),
+              },
+            ],
+          },
+        ],
+      }),
+    ).rejects.toThrow()
+
+    expect((await getDraftById(owner.id))?.threads).toEqual([thread])
+    expect((await getDraftById(other.id))?.threads).toEqual([])
+  })
+
+  /**
+   * Ein Speichervorgang schreibt alles oder nichts: bricht er in der Mitte ab, steht weder
+   * das Dokument in der Spalte noch ein Thread daneben. Sonst zeigten Anker im Dokument auf
+   * Threads, die es nicht gibt.
+   */
+  it('schreibt bei einem Fehler in der Mitte nichts', async () => {
+    const created = await createExistingDraftWith(thread)
+    const unwritable = { ...thread, id: 't2', createdAt: new Date('kaputt') }
+
+    await expect(
+      saveDraftRecord({
+        id: created.id,
+        doc: emptyDocument,
+        threads: [thread, unwritable],
+      }),
+    ).rejects.toThrow()
+
+    const reloaded = await getDraftById(created.id)
+    expect(reloaded?.doc).toEqual(markedDocument)
+    expect(reloaded?.threads).toEqual([thread])
+  })
+})
+
+describe('Draft löschen', () => {
+  /** Der Draft ist die Aggregatwurzel: was an ihm hängt, fällt mit ihm. */
+  it('nimmt beim Löschen alles mit, was am Draft hängt', async () => {
+    const created = await createExistingDraftWith(thread)
+
     await deleteDraftRecord(created.id)
 
     expect(await getDraftById(created.id)).toBeNull()
+    expect(await prisma.thread.count()).toBe(0)
+    expect(await prisma.message.count()).toBe(0)
   })
 
   it('lässt die anderen Drafts stehen', async () => {

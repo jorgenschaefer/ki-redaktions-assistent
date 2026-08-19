@@ -11,7 +11,7 @@ const notFound = vi.fn(() => {
 vi.mock('next/navigation', () => ({ notFound: () => notFound() }))
 vi.mock('@/drafts/draft-actions', () => ({
   renameDraftAction: vi.fn(),
-  saveDraftDocumentAction: vi.fn(),
+  saveDraftAction: vi.fn(),
 }))
 vi.mock('@/drafts/draft-storage', () => ({ getDraftById: vi.fn() }))
 
@@ -26,6 +26,7 @@ const draft: Draft = {
     type: 'doc',
     content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Das Süd-Tor-Beet' }] }],
   },
+  threads: [],
 }
 
 beforeEach(() => vi.clearAllMocks())
@@ -47,7 +48,7 @@ describe('Editor-Seite eines Drafts', () => {
     render(await DraftPage({ params: Promise.resolve({ id: 'draft-1' }) }))
 
     expect(screen.getByLabelText('Dokument')).toHaveTextContent('Das Süd-Tor-Beet')
-    expect(screen.getByRole('toolbar', { name: 'Textgestaltung' })).toBeInTheDocument()
+    expect(screen.getByRole('toolbar', { name: 'Textgestaltung und Kommentare' })).toBeInTheDocument()
   })
 
   it('wird bei jedem Aufruf gerendert, statt beim Bauen vorgerendert', () => {

@@ -1,16 +1,17 @@
 import { act, fireEvent, renderHook } from '@testing-library/react'
 import { Fragment, Slice } from '@tiptap/pm/model'
+import { TextSelection } from '@tiptap/pm/state'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Draft } from '@/drafts/draft'
-import { saveDraftDocumentAction } from '@/drafts/draft-actions'
+import { saveDraftAction } from '@/drafts/draft-actions'
 import { breakRejectedHint, suggestionBreakGuardKey } from '@/suggestions/suggestion-break-guard'
 import { suggestionMarkupGuardKey } from '@/suggestions/suggestion-markup-guard'
 import type { Editor } from '@tiptap/react'
 import type { EditorView } from '@tiptap/pm/view'
 import { editorExtensions, editorSchema } from './extensions'
-import { useDraftDocument } from './use-draft-document'
+import { useDraft } from './use-draft'
 
-vi.mock('@/drafts/draft-actions', () => ({ saveDraftDocumentAction: vi.fn() }))
+vi.mock('@/drafts/draft-actions', () => ({ saveDraftAction: vi.fn() }))
 
 /** „Baumpflege nach“, dessen erstes Wort als Löschung eines offenen Vorschlags ausgezeichnet ist. */
 const documentWithDeletion = {
@@ -36,17 +37,38 @@ const draft: Draft = {
   targetFormat: 'linkedin-post',
   updatedAt: new Date('2026-08-19T10:00:00Z'),
   doc: documentWithDeletion,
+  threads: [],
 }
 
-const saveDraftDocumentActionMock = vi.mocked(saveDraftDocumentAction)
+/** Derselbe Draft, dessen Textstelle schon kommentiert ist. */
+const draftWithThread: Draft = {
+  ...draft,
+  threads: [
+    {
+      id: 't1',
+      quotedText: 'Baumpflege',
+      createdAt: new Date('2026-08-19T10:00:00Z'),
+      messages: [
+        {
+          id: 'm1',
+          author: 'redakteur',
+          body: 'Klingt zu technisch.',
+          createdAt: new Date('2026-08-19T10:00:00Z'),
+        },
+      ],
+    },
+  ],
+}
+
+const saveDraftActionMock = vi.mocked(saveDraftAction)
 
 beforeEach(() => {
   vi.clearAllMocks()
-  saveDraftDocumentActionMock.mockResolvedValue({ ok: true })
+  saveDraftActionMock.mockResolvedValue({ ok: true })
 })
 
-function renderDraftDocument() {
-  const rendered = renderHook(() => useDraftDocument(draft))
+function renderDraft(given: Draft = draft) {
+  const rendered = renderHook(() => useDraft(given))
   act(() => rendered.result.current.editor?.mount(document.createElement('div')))
 
   return rendered
@@ -55,7 +77,7 @@ function renderDraftDocument() {
 describe('Editor eines Drafts', () => {
   /** Dasselbe Schema und dieselben Plugins wie der browserlose Zustand der Mechanik-Prüfungen. */
   it('steht auf der geteilten Extension-Liste', () => {
-    const { result } = renderDraftDocument()
+    const { result } = renderDraft()
     const editor = result.current.editor
 
     expect(Object.keys(editor?.schema.marks ?? {}).sort()).toEqual(
@@ -74,7 +96,7 @@ describe('Editor eines Drafts', () => {
   })
 
   it('zeigt das geladene Dokument samt seiner Auszeichnungen', () => {
-    const { result } = renderDraftDocument()
+    const { result } = renderDraft()
 
     // Verglichen wird über das geteilte Schema: Tiptap baut aus derselben Liste eine eigene
     // Schema-Instanz, und zwei Instanzen sind nie dasselbe Objekt — wohl aber dasselbe Schema.
@@ -85,7 +107,7 @@ describe('Editor eines Drafts', () => {
 
   /** Die Markenbereinigung des Moduls wirkt auch dort, wo jemand wirklich tippt. */
   it('lässt Tippen im Bereich eines offenen Vorschlags unmarkierten Text erzeugen', () => {
-    const { result } = renderDraftDocument()
+    const { result } = renderDraft()
     const editor = result.current.editor!
 
     act(() => {
@@ -97,7 +119,7 @@ describe('Editor eines Drafts', () => {
   })
 
   it('nimmt eingefügtem Inhalt die Auszeichnungen ab', () => {
-    const { result } = renderDraftDocument()
+    const { result } = renderDraft()
     const editor = result.current.editor!
     const pasted = new Slice(
       Fragment.from(
@@ -127,6 +149,21 @@ async function settle() {
   await act(async () => {})
 }
 
+/** Markiert eine Textstelle, wie es der Redakteur mit der Maus täte. */
+function select(editor: Editor, from: number, to: number) {
+  act(() => {
+    editor.view.dispatch(editor.state.tr.setSelection(TextSelection.create(editor.state.doc, from, to)))
+  })
+}
+
+/** Die Thread-Kennungen, die das Textstück an dieser Position unter seinen Ankern trägt. */
+function threadIdsAt(editor: Editor, position: number) {
+  return editor.state.doc
+    .nodeAt(position)!
+    .marks.filter((mark) => mark.type.name === 'threadAnchor')
+    .map((mark) => mark.attrs.threadId as string)
+}
+
 async function leave(view: EditorView) {
   await act(async () => {
     fireEvent.blur(view.dom)
@@ -135,21 +172,37 @@ async function leave(view: EditorView) {
 
 describe('Stand des Drafts schreiben', () => {
   it('schreibt ihn, wenn das Textfeld den Fokus verliert', async () => {
-    const { result } = renderDraftDocument()
+    const { result } = renderDraft()
     const editor = result.current.editor!
     typeInto(editor)
 
     await leave(editor.view)
 
-    expect(saveDraftDocumentActionMock).toHaveBeenCalledWith({
+    expect(saveDraftActionMock).toHaveBeenCalledWith({
       id: 'draft-1',
       doc: editor.getJSON(),
+      threads: [],
     })
     expect(result.current.saveState).toBe('saved')
   })
 
+  /** Ein Speichervorgang schreibt den Stand im Ganzen: die Threads gehören dazu. */
+  it('schreibt die Threads des Drafts mit dem Dokument', async () => {
+    const { result } = renderDraft(draftWithThread)
+    const editor = result.current.editor!
+    typeInto(editor)
+
+    await leave(editor.view)
+
+    expect(saveDraftActionMock).toHaveBeenCalledWith({
+      id: 'draft-1',
+      doc: editor.getJSON(),
+      threads: draftWithThread.threads,
+    })
+  })
+
   it('schreibt ihn, wenn die Seite verborgen wird', async () => {
-    const { result } = renderDraftDocument()
+    const { result } = renderDraft()
     typeInto(result.current.editor!)
 
     await act(async () => {
@@ -160,32 +213,32 @@ describe('Stand des Drafts schreiben', () => {
       fireEvent(document, new Event('visibilitychange'))
     })
 
-    expect(saveDraftDocumentActionMock).toHaveBeenCalledTimes(1)
+    expect(saveDraftActionMock).toHaveBeenCalledTimes(1)
   })
 
   it('schreibt ihn, bevor die Seite verlassen wird', async () => {
-    const { result } = renderDraftDocument()
+    const { result } = renderDraft()
     typeInto(result.current.editor!)
 
     await act(async () => {
       fireEvent(window, new Event('beforeunload'))
     })
 
-    expect(saveDraftDocumentActionMock).toHaveBeenCalledTimes(1)
+    expect(saveDraftActionMock).toHaveBeenCalledTimes(1)
   })
 
   /** Ein Auslöser ohne Änderung kostet keine Runde zum Server. */
   it('schreibt nicht, wenn sich nichts geändert hat', async () => {
-    const { result } = renderDraftDocument()
+    const { result } = renderDraft()
 
     await leave(result.current.editor!.view)
 
-    expect(saveDraftDocumentActionMock).not.toHaveBeenCalled()
+    expect(saveDraftActionMock).not.toHaveBeenCalled()
     expect(result.current.saveState).toBe('saved')
   })
 
   it('führt mit, dass Getipptes noch nicht geschrieben ist', () => {
-    const { result } = renderDraftDocument()
+    const { result } = renderDraft()
     expect(result.current.saveState).toBe('saved')
 
     typeInto(result.current.editor!)
@@ -194,8 +247,8 @@ describe('Stand des Drafts schreiben', () => {
   })
 
   it('sagt einen gescheiterten Speichervorgang, statt ihn zu verschweigen', async () => {
-    saveDraftDocumentActionMock.mockResolvedValue({ ok: false })
-    const { result } = renderDraftDocument()
+    saveDraftActionMock.mockResolvedValue({ ok: false })
+    const { result } = renderDraft()
     typeInto(result.current.editor!)
 
     await leave(result.current.editor!.view)
@@ -204,8 +257,8 @@ describe('Stand des Drafts schreiben', () => {
   })
 
   it('sagt auch einen Speichervorgang, der den Server gar nicht erreicht hat', async () => {
-    saveDraftDocumentActionMock.mockRejectedValue(new Error('kein Baum'))
-    const { result } = renderDraftDocument()
+    saveDraftActionMock.mockRejectedValue(new Error('kein Baum'))
+    const { result } = renderDraft()
     typeInto(result.current.editor!)
 
     await leave(result.current.editor!.view)
@@ -219,12 +272,12 @@ describe('Stand des Drafts schreiben', () => {
    */
   it('meldet nicht gespeichert, was während des Schreibens dazugekommen ist', async () => {
     let release = () => {}
-    saveDraftDocumentActionMock.mockReturnValue(
+    saveDraftActionMock.mockReturnValue(
       new Promise((resolve) => {
         release = () => resolve({ ok: true })
       }),
     )
-    const { result } = renderDraftDocument()
+    const { result } = renderDraft()
     const editor = result.current.editor!
     typeInto(editor)
 
@@ -244,10 +297,10 @@ describe('Stand des Drafts schreiben', () => {
    */
   it('schreibt nacheinander, statt zwei Speichervorgänge nebeneinander laufen zu lassen', async () => {
     const waiting: Array<() => void> = []
-    saveDraftDocumentActionMock.mockImplementation(
+    saveDraftActionMock.mockImplementation(
       () => new Promise((resolve) => waiting.push(() => resolve({ ok: true }))),
     )
-    const { result } = renderDraftDocument()
+    const { result } = renderDraft()
     const editor = result.current.editor!
 
     typeInto(editor)
@@ -261,23 +314,23 @@ describe('Stand des Drafts schreiben', () => {
     })
     await settle()
 
-    expect(saveDraftDocumentActionMock).toHaveBeenCalledTimes(1)
+    expect(saveDraftActionMock).toHaveBeenCalledTimes(1)
 
     await act(async () => waiting[0]())
 
-    expect(saveDraftDocumentActionMock).toHaveBeenCalledTimes(2)
+    expect(saveDraftActionMock).toHaveBeenCalledTimes(2)
   })
 
   /** Der nächste Auslöser muss es erneut versuchen — sonst bliebe die Änderung liegen. */
   it('versucht es nach einem Fehlschlag beim nächsten Auslöser wieder', async () => {
-    saveDraftDocumentActionMock.mockResolvedValueOnce({ ok: false })
-    const { result } = renderDraftDocument()
+    saveDraftActionMock.mockResolvedValueOnce({ ok: false })
+    const { result } = renderDraft()
     typeInto(result.current.editor!)
     await leave(result.current.editor!.view)
 
     await leave(result.current.editor!.view)
 
-    expect(saveDraftDocumentActionMock).toHaveBeenCalledTimes(2)
+    expect(saveDraftActionMock).toHaveBeenCalledTimes(2)
     expect(result.current.saveState).toBe('saved')
   })
 })
@@ -291,7 +344,7 @@ describe('Abgelehnter Absatzumbruch', () => {
 
   /** Ohne den Grund tut die Eingabetaste nichts, und niemand erführe warum. */
   it('lässt das Dokument stehen und nennt den Grund am Editor', async () => {
-    const { result } = renderDraftDocument()
+    const { result } = renderDraft()
     const editor = result.current.editor!
     const before = editor.getJSON()
 
@@ -302,7 +355,7 @@ describe('Abgelehnter Absatzumbruch', () => {
   })
 
   it('nennt keinen Grund, wo der Umbruch erlaubt ist', async () => {
-    const { result } = renderDraftDocument()
+    const { result } = renderDraft()
     const editor = result.current.editor!
 
     await breakAt(editor, 13)
@@ -312,7 +365,7 @@ describe('Abgelehnter Absatzumbruch', () => {
   })
 
   it('räumt den Grund weg, sobald weitergeschrieben wird', async () => {
-    const { result } = renderDraftDocument()
+    const { result } = renderDraft()
     const editor = result.current.editor!
     await breakAt(editor, 5)
     expect(result.current.hint).toBe(breakRejectedHint)
@@ -320,5 +373,114 @@ describe('Abgelehnter Absatzumbruch', () => {
     typeInto(editor)
 
     expect(result.current.hint).toBeNull()
+  })
+})
+
+describe('Eine Textstelle kommentieren', () => {
+  it('legt einen Thread mit Anker, verankertem Wortlaut und der ersten Nachricht an', () => {
+    const { result } = renderDraft()
+    const editor = result.current.editor!
+    select(editor, 1, 11)
+
+    act(() => result.current.commentOnSelection('Klingt zu technisch.'))
+
+    const [thread] = result.current.threads
+    expect(thread.quotedText).toBe('Baumpflege')
+    expect(thread.messages).toMatchObject([
+      { author: 'redakteur', body: 'Klingt zu technisch.' },
+    ])
+    expect(threadIdsAt(editor, 1)).toEqual([thread.id])
+  })
+
+  /** Die Seitenleiste steht in der Reihenfolge des Textes, nicht in der des Anlegens. */
+  it('gibt die Threads in der Reihenfolge ihrer Stelle im Text', () => {
+    const { result } = renderDraft()
+    const editor = result.current.editor!
+
+    select(editor, 12, 16)
+    act(() => result.current.commentOnSelection('Zweiter'))
+    select(editor, 1, 11)
+    act(() => result.current.commentOnSelection('Erster'))
+
+    expect(result.current.threads.map((thread) => thread.quotedText)).toEqual([
+      'Baumpflege',
+      'nach',
+    ])
+  })
+})
+
+describe('In einem Thread antworten', () => {
+  /**
+   * Die Karte ist der einzige Ort, an dem eine Antwort entsteht — dabei verliert das Textfeld
+   * nie den Fokus, und ohne eigenen Auslöser überstünde keine Antwort einen Reload.
+   */
+  it('schreibt den Stand, ohne dass der Editor berührt wird', async () => {
+    const { result } = renderDraft(draftWithThread)
+    const editor = result.current.editor!
+
+    await act(async () => result.current.replyToThread('t1', 'Vielleicht „Frühlingsbeet“?'))
+
+    expect(saveDraftActionMock).toHaveBeenCalledWith({
+      id: 'draft-1',
+      doc: editor.getJSON(),
+      threads: result.current.threads,
+    })
+    expect(result.current.threads[0].messages).toHaveLength(2)
+  })
+
+  /** Ein Fehlschlag gehört gesagt — auch hier, wo der Redakteur den Editor nie berührt hat. */
+  it('sagt einen gescheiterten Speichervorgang, statt ihn zu verschweigen', async () => {
+    saveDraftActionMock.mockResolvedValue({ ok: false })
+    const { result } = renderDraft(draftWithThread)
+
+    await act(async () => result.current.replyToThread('t1', 'Vielleicht „Frühlingsbeet“?'))
+
+    expect(result.current.saveState).toBe('failed')
+  })
+
+  it('hängt die Nachricht hinten an den Verlauf an', () => {
+    const { result } = renderDraft()
+    const editor = result.current.editor!
+    select(editor, 1, 11)
+    act(() => result.current.commentOnSelection('Klingt zu technisch.'))
+    const [{ id }] = result.current.threads
+
+    act(() => result.current.replyToThread(id, 'Vielleicht „Frühlingsbeet“?'))
+
+    expect(result.current.threads[0].messages.map((message) => message.body)).toEqual([
+      'Klingt zu technisch.',
+      'Vielleicht „Frühlingsbeet“?',
+    ])
+  })
+})
+
+describe('Einen Thread löschen', () => {
+  /**
+   * Hat der Thread seine Ankermarke schon verloren, ändert das Löschen das Dokument nicht —
+   * ohne eigenen Auslöser bliebe die Zeile in der Datenbank und die Karte käme zurück.
+   */
+  it('schreibt den Stand auch dann, wenn kein Anker mehr im Text steht', async () => {
+    const { result } = renderDraft(draftWithThread)
+
+    await act(async () => result.current.deleteThread('t1'))
+
+    expect(saveDraftActionMock).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'draft-1', threads: [] }),
+    )
+  })
+
+  /** Löschen fragt nicht nach: es nimmt den Anker, nie ein geschriebenes Wort. */
+  it('nimmt Karte und Anker und lässt den Text unberührt', () => {
+    const { result } = renderDraft()
+    const editor = result.current.editor!
+    select(editor, 1, 11)
+    act(() => result.current.commentOnSelection('Klingt zu technisch.'))
+    const [{ id }] = result.current.threads
+
+    act(() => result.current.deleteThread(id))
+
+    expect(result.current.threads).toEqual([])
+    expect(threadIdsAt(editor, 1)).toEqual([])
+    expect(editor.state.doc.textContent).toBe('Baumpflege nach')
   })
 })

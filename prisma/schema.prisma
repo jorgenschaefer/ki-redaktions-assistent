@@ -18,4 +18,32 @@ model Draft {
   /// ProseMirror-JSON, serialisiert.
   doc          String
   updatedAt    DateTime @updatedAt
+  threads      Thread[]
+}
+
+/// Eine an einer Textstelle verankerte Karte. Die Kennung kommt aus der Ankermarke im
+/// Dokument und wird deshalb nicht hier vergeben.
+model Thread {
+  id         String    @id
+  draftId    String
+  draft      Draft     @relation(fields: [draftId], references: [id], onDelete: Cascade)
+  /// Der beim Anlegen einmal festgehaltene verankerte Wortlaut; er wird nie fortgeschrieben.
+  quotedText String
+  createdAt  DateTime
+  messages   Message[]
+
+  @@index([draftId])
+}
+
+/// Chronologisch und unveränderlich. Der Verfasser als Zeichenkette, weil SQLite unter
+/// Prisma keine Aufzählung kennt.
+model Message {
+  id        String   @id
+  threadId  String
+  thread    Thread   @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  author    String
+  body      String
+  createdAt DateTime
+
+  @@index([threadId])
 }

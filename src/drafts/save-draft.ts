@@ -8,11 +8,17 @@
  */
 import { z } from 'zod'
 import { conformingEditorDocumentSchema } from '@/editor/document'
+import { threadSchema } from '@/threads/thread-schema'
 import { draftIdSchema } from './draft'
 
-export const saveDraftDocumentSchema = z.object({
+/**
+ * Geschrieben wird der Stand des Drafts im Ganzen — Dokument samt Threads und deren
+ * Nachrichten. Die Threads kommen vollständig mit: was nicht mehr dabei ist, ist gelöscht.
+ */
+export const saveDraftSchema = z.object({
   id: draftIdSchema,
   doc: conformingEditorDocumentSchema,
+  threads: z.array(threadSchema),
 })
 
-export type SaveDraftDocument = z.infer<typeof saveDraftDocumentSchema>
+export type SaveDraft = z.infer<typeof saveDraftSchema>

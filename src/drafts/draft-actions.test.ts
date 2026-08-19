@@ -9,7 +9,7 @@ import {
   createDraftAction,
   deleteDraftAction,
   renameDraftAction,
-  saveDraftDocumentAction,
+  saveDraftAction,
 } from './draft-actions'
 
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }))
@@ -201,7 +201,7 @@ describe('Endpunkt „Draft löschen“', () => {
   })
 })
 
-describe('Endpunkt „Dokument speichern“', () => {
+describe('Endpunkt „Draft speichern“', () => {
   const writtenDocument = {
     type: 'doc',
     content: [
@@ -224,16 +224,38 @@ describe('Endpunkt „Dokument speichern“', () => {
   it('schreibt das Dokument samt Auszeichnungen', async () => {
     const draft = await createExistingDraft()
 
-    const result = await saveDraftDocumentAction({ id: draft.id, doc: writtenDocument })
+    const result = await saveDraftAction({ id: draft.id, doc: writtenDocument, threads: [] })
 
     expect(result).toEqual({ ok: true })
     expect((await getDraftById(draft.id))?.doc).toEqual(storedDocument)
   })
 
+  it('schreibt Threads und ihre Nachrichten mit dem Dokument', async () => {
+    const draft = await createExistingDraft()
+    const thread = {
+      id: 't1',
+      quotedText: 'Baum',
+      createdAt: new Date('2026-08-19T10:00:00Z'),
+      messages: [
+        {
+          id: 'm1',
+          author: 'redakteur',
+          body: 'Klingt zu technisch.',
+          createdAt: new Date('2026-08-19T10:00:00Z'),
+        },
+      ],
+    }
+
+    const result = await saveDraftAction({ id: draft.id, doc: writtenDocument, threads: [thread] })
+
+    expect(result).toEqual({ ok: true })
+    expect((await getDraftById(draft.id))?.threads).toEqual([thread])
+  })
+
   it('entwertet Startseite und Editor-Seite des Drafts', async () => {
     const draft = await createExistingDraft()
 
-    await saveDraftDocumentAction({ id: draft.id, doc: writtenDocument })
+    await saveDraftAction({ id: draft.id, doc: writtenDocument, threads: [] })
 
     expect(revalidatePath).toHaveBeenCalledWith('/')
     expect(revalidatePath).toHaveBeenCalledWith(`/drafts/${draft.id}`)
@@ -246,9 +268,10 @@ describe('Endpunkt „Dokument speichern“', () => {
   it('weist ein Dokument ab, das nicht zum Editor-Schema passt', async () => {
     const draft = await createExistingDraft()
 
-    const result = await saveDraftDocumentAction({
+    const result = await saveDraftAction({
       id: draft.id,
       doc: { type: 'doc', content: [{ type: 'blockquote' }] },
+      threads: [],
     })
 
     expect(result).toEqual({ ok: false })
@@ -264,10 +287,24 @@ describe('Endpunkt „Dokument speichern“', () => {
       'Baumpflege',
       { id: draft.id },
       { id: draft.id, doc: 'kein Dokument' },
-      { id: '  ', doc: writtenDocument },
-      { doc: writtenDocument },
+      { id: '  ', doc: writtenDocument, threads: [] },
+      { doc: writtenDocument, threads: [] },
+      { id: draft.id, doc: writtenDocument },
+      { id: draft.id, doc: writtenDocument, threads: [{ id: 't1', quotedText: 'Baum' }] },
+      {
+        id: draft.id,
+        doc: writtenDocument,
+        threads: [
+          {
+            id: 't1',
+            quotedText: 'Baum',
+            createdAt: new Date('2026-08-19T10:00:00Z'),
+            messages: [{ id: 'm1', author: 'niemand', body: 'Hm.', createdAt: new Date() }],
+          },
+        ],
+      },
     ]) {
-      expect(await saveDraftDocumentAction(input)).toEqual({ ok: false })
+      expect(await saveDraftAction(input)).toEqual({ ok: false })
     }
 
     expect((await getDraftById(draft.id))?.doc).toEqual(createEmptyDocument())
@@ -277,9 +314,10 @@ describe('Endpunkt „Dokument speichern“', () => {
   it('lässt untergeschobene Felder fallen, statt sie zu speichern', async () => {
     const draft = await createExistingDraft()
 
-    await saveDraftDocumentAction({
+    await saveDraftAction({
       id: draft.id,
       doc: writtenDocument,
+      threads: [],
       title: 'untergeschoben',
       targetFormat: 'editorial-paragraph',
     })

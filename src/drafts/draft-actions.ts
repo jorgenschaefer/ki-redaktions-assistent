@@ -9,8 +9,8 @@
 import { revalidatePath } from 'next/cache'
 import { createDraft } from './create-draft'
 import { deleteDraftSchema, newDraftSchema, renameDraftSchema, toFieldErrors } from './draft'
-import { saveDraftDocumentSchema } from './save-draft-document'
-import { deleteDraftRecord, renameDraftRecord, saveDraftDocumentRecord } from './draft-storage'
+import { saveDraftSchema } from './save-draft'
+import { deleteDraftRecord, renameDraftRecord, saveDraftRecord } from './draft-storage'
 
 export type CreateDraftResult =
   | { ok: true; draftId: string }
@@ -51,13 +51,13 @@ export async function renameDraftAction(input: unknown): Promise<RenameDraftResu
  * Speichern kennt keine Meldung am Feld: es gibt kein Feld, nur Gelingen oder Scheitern — und
  * ein Scheitern gehört dem Redakteur gesagt, statt es als gespeichert auszugeben.
  */
-export type SaveDraftDocumentResult = { ok: true } | { ok: false }
+export type SaveDraftResult = { ok: true } | { ok: false }
 
-export async function saveDraftDocumentAction(input: unknown): Promise<SaveDraftDocumentResult> {
-  const parsed = saveDraftDocumentSchema.safeParse(input)
+export async function saveDraftAction(input: unknown): Promise<SaveDraftResult> {
+  const parsed = saveDraftSchema.safeParse(input)
   if (!parsed.success) return { ok: false }
 
-  await saveDraftDocumentRecord(parsed.data)
+  await saveDraftRecord(parsed.data)
 
   // Die Liste führt „zuletzt geändert zuerst“, und der festgehaltene Router-Eintrag der
   // Editor-Seite zeigte sonst beim Zurückkommen den Stand von vor dem Speichern.

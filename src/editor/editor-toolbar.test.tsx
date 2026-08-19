@@ -1,15 +1,17 @@
-import { render, screen } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Editor } from '@tiptap/core'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { EditorToolbar } from './editor-toolbar'
 import { editorExtensions } from './extensions'
 
 let editor: Editor | null = null
+const onComment = vi.fn()
 
 afterEach(() => {
   editor?.destroy()
   editor = null
+  onComment.mockReset()
 })
 
 /** Ein Absatz, dessen Text vollständig ausgewählt ist — so wie vor jedem Griff zur Leiste. */
@@ -20,7 +22,7 @@ function renderToolbar(): Editor {
     content: '<p>Baumpflege</p>',
   })
   editor.commands.selectAll()
-  render(<EditorToolbar editor={editor} />)
+  render(<EditorToolbar editor={editor} onComment={onComment} />)
 
   return editor
 }
@@ -71,6 +73,25 @@ describe('Werkzeugleiste des Editors', () => {
 
     expect(screen.getByRole('button', { name: 'Fett' })).toHaveAttribute('aria-pressed', 'true')
     expect(editor.isActive('bold')).toBe(true)
+  })
+
+  it('lässt eine markierte Textstelle kommentieren', async () => {
+    renderToolbar()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Kommentieren' }))
+
+    expect(onComment).toHaveBeenCalled()
+  })
+
+  /** Ohne Auswahl gäbe es keine Stelle, an der ein Thread hinge — die Aktion steht still. */
+  it('bietet das Kommentieren ohne Auswahl nicht an', () => {
+    const editor = renderToolbar()
+
+    act(() => {
+      editor.commands.setTextSelection(3)
+    })
+
+    expect(screen.getByRole('button', { name: 'Kommentieren' })).toBeDisabled()
   })
 
   /**

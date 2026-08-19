@@ -1,14 +1,17 @@
 import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { Editor } from '@tiptap/core'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { DraftEditor } from './draft-editor'
 import { editorExtensions } from './extensions'
 
 let editor: Editor | null = null
+const onComment = vi.fn()
 
 afterEach(() => {
   editor?.destroy()
   editor = null
+  onComment.mockReset()
 })
 
 function renderDraftEditor(hint: string | null = null) {
@@ -18,15 +21,25 @@ function renderDraftEditor(hint: string | null = null) {
     content: '<p>Baumpflege im Süd-Tor-Beet</p>',
   })
 
-  return render(<DraftEditor editor={editor} hint={hint} />)
+  return render(<DraftEditor editor={editor} hint={hint} onComment={onComment} />)
 }
 
 describe('Textfläche des Editors', () => {
   it('zeigt Werkzeugleiste und Text', () => {
     renderDraftEditor()
 
-    expect(screen.getByRole('toolbar', { name: 'Textgestaltung' })).toBeInTheDocument()
+    expect(screen.getByRole('toolbar', { name: 'Textgestaltung und Kommentare' })).toBeInTheDocument()
     expect(screen.getByText('Baumpflege im Süd-Tor-Beet')).toBeInTheDocument()
+  })
+
+  /** Die Leiste meldet den Wunsch zu kommentieren nach oben; wo er hinführt, weiß sie nicht. */
+  it('reicht das Kommentieren aus der Leiste nach oben', async () => {
+    renderDraftEditor()
+    editor!.commands.selectAll()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Kommentieren' }))
+
+    expect(onComment).toHaveBeenCalled()
   })
 
   /** Ohne den Grund tut die Eingabetaste nichts, und die Eingabe versickerte kommentarlos. */
@@ -50,7 +63,7 @@ describe('Textfläche des Editors', () => {
   })
 
   it('zeigt noch keine Leiste, solange der Editor nicht steht', () => {
-    render(<DraftEditor editor={null} hint={null} />)
+    render(<DraftEditor editor={null} hint={null} onComment={onComment} />)
 
     expect(screen.queryByRole('toolbar')).not.toBeInTheDocument()
   })

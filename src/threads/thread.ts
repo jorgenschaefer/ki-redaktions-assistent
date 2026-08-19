@@ -1,0 +1,26 @@
+/**
+ * Der Thread als Entität am Draft: eine an einer Textstelle verankerte Karte mit ihrem
+ * Verlauf. Es gibt keine Art und keinen Erledigt-Zustand — ein Thread ist entweder ein
+ * Gespräch mit der KI oder eine Notiz an sich selbst, und das entscheidet allein sein Verlauf.
+ */
+export type MessageAuthor = 'redakteur' | 'ki'
+
+/** Chronologisch und unveränderlich: eine geschriebene Nachricht wird nie fortgeschrieben. */
+export type Message = {
+  id: string
+  author: MessageAuthor
+  body: string
+  createdAt: Date
+}
+
+/**
+ * `quotedText` wird **einmal beim Anlegen** festgehalten und nie fortgeschrieben: er ist die
+ * Beschriftung der Karte und wird gerade dann noch gebraucht, wenn die Ankermarke verschwunden
+ * ist.
+ */
+export type Thread = {
+  id: string
+  quotedText: string
+  createdAt: Date
+  messages: Message[]
+}

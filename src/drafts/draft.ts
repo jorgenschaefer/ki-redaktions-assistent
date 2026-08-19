@@ -3,6 +3,7 @@
  */
 import { z } from 'zod'
 import type { EditorDocument } from '@/editor/document'
+import type { Thread } from '@/threads/thread'
 
 /**
  * Beim Anlegen gewählt, danach unveränderlich — es gibt keine Bedienfläche, es zu ändern.
@@ -70,7 +71,7 @@ export type DraftSummary = {
   updatedAt: Date
 }
 
-export type Draft = DraftSummary & { doc: EditorDocument }
+export type Draft = DraftSummary & { doc: EditorDocument; threads: Thread[] }
 
 /**
  * Je Feld die erste Meldung — mehr als eine zeigt ein Formular ohnehin nicht an. Client und

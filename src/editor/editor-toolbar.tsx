@@ -12,6 +12,11 @@ type ToolbarAction = {
   apply: (editor: Editor) => void
 }
 
+type EditorToolbarProps = {
+  editor: Editor
+  onComment: () => void
+}
+
 /**
  * Zeichenformat und Blockart, in zwei Gruppen wie im Entwurf. Was der Redakteur hier wählt,
  * gilt sofort — vorgeschlagen wird eine Blockart nur von der KI, und die geht einen anderen Weg.
@@ -53,7 +58,7 @@ const toolbarGroups: ToolbarAction[][] = [
   ],
 ]
 
-export function EditorToolbar({ editor }: { editor: Editor }) {
+export function EditorToolbar({ editor, onComment }: EditorToolbarProps) {
   const activeLabels = useEditorState({
     editor,
     selector: ({ editor: current }) =>
@@ -63,10 +68,19 @@ export function EditorToolbar({ editor }: { editor: Editor }) {
         .map((action) => action.label),
   })
 
+  /**
+   * Ohne Auswahl gibt es keine Stelle, über der ein Anker läge — der Thread wäre von seinem
+   * ersten Augenblick an einer ohne markierte Stelle.
+   */
+  const hasSelection = useEditorState({
+    editor,
+    selector: ({ editor: current }) => !current.state.selection.empty,
+  })
+
   return (
     <div
       role="toolbar"
-      aria-label="Textgestaltung"
+      aria-label="Textgestaltung und Kommentare"
       className="border-rule bg-paper-raised/80 flex items-center gap-1.5 border-b px-6 py-2"
     >
       {toolbarGroups.map((group, index) => (
@@ -95,7 +109,41 @@ export function EditorToolbar({ editor }: { editor: Editor }) {
           ))}
         </div>
       ))}
+
+      <span className="bg-rule mx-1.5 h-5 w-px" aria-hidden="true" />
+      <button
+        type="button"
+        disabled={!hasSelection}
+        onMouseDown={(event) => event.preventDefault()}
+        onClick={onComment}
+        className={cn(
+          'text-control text-ink-soft rounded-control inline-flex h-7 items-center gap-1.5 border border-transparent px-2 font-medium transition-colors',
+          'focus-visible:outline-ink focus-visible:outline-2 focus-visible:outline-offset-2',
+          'disabled:text-muted disabled:hover:border-transparent disabled:hover:bg-transparent',
+          'hover:border-rule hover:bg-black/[0.04]',
+        )}
+      >
+        <CommentGlyph />
+        Kommentieren
+      </button>
     </div>
+  )
+}
+
+function CommentGlyph() {
+  return (
+    <svg
+      viewBox="0 0 16 16"
+      width="14"
+      height="14"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M2.5 3.5h11v7.5h-6l-3 2.5v-2.5h-2z" />
+    </svg>
   )
 }
 
