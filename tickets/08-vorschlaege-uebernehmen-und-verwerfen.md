@@ -1,6 +1,6 @@
 ---
 id: 08
-status: todo
+status: done
 depends_on: [06, 07]
 spec: ../specs/002-vorschlaege-der-ki-im-thread.md
 spec_hash: 770638902faa
@@ -50,3 +50,72 @@ spec_hash: 770638902faa
 - US-8.5 pinnt am Kommando: ein Vorschlag, dessen Auszeichnungen nicht mehr im Dokument stehen, ist nicht offen und wird abgelehnt. Dass eine nie vergebene Kennung dieselbe Ablehnung bekommt, ist richtig und kein Mangel — beide sind nicht entscheidbar.
 - `reconcile` pinnt zweimal laden: der zweite Ladevorgang darf nichts mehr zu bereinigen finden.
 - **Ein Thread *mit* Anker überlebt `reconcile` unverändert** — eigener Testfall, und der wichtigste. `threadAnchor` ist eine Auszeichnung wie die anderen, trägt aber `threadId` statt `suggestionId`, und die gebaute Invariantenprüfung bündelt alles nach `suggestionId`. Eine Umsetzung, die diese Bündelung für „Auszeichnung ohne Zeile entfernen" wiederverwendet, streift beim ersten Laden **jeden** Anker ab: jeder Thread wäre ankerlos, „KI fragen" überall gesperrt und jede Karte zeigte den Hinweis auf die verlorene Stelle. Marken der Vorschläge werden gegen Vorschlagszeilen abgeglichen, Ankermarken gegen Thread-Zeilen — nie gegeneinander.
+
+## Record
+**Commit:** 1292ace
+
+**Decisions:**
+- Die Vorschlagszeilen hängen **im** Thread (`thread.ts:29`), nicht flach am Draft neben ihm.
+  C-6 schreibt `reconcile(docJSON, suggestions, threads)`, was eine flache Liste nahelegt; die
+  Entität steht aber am Thread, die Karte zeigt die Vorschläge ihres Threads, und die Zeilen
+  fallen über den Fremdschlüssel mit ihm. Verworfen: die flache Liste — sie hätte die Zuordnung
+  in der Oberfläche und im Speichervorgang jedes Mal neu gruppiert.
+- Der Protokollschnappschuss ist eine nach Vorschlagsart unterschiedene Form
+  (`suggestion.ts:19`) und liegt als JSON in **einer** Spalte. US-11.6 aus Spec 001 nennt drei
+  Alternativen — gelöschter Wortlaut, eingefügter Text, Ausgangs- und Zielblockart —, die sich
+  nicht in ein Textfeld falten lassen, ohne die Blockarten schon hier in Worte zu setzen.
+  Verworfen: eine Spalte je Feld (fünf, meist leer) und ein fertig formulierter Satz (die Karte
+  könnte „Absatz → Überschrift 2“ nicht mehr selbst schreiben).
+- Der Schnappschuss zählt allein den **markierten** Text, nicht die Spanne zwischen erster und
+  letzter Marke (`decide-suggestion.ts:130`, gepinnt in `decide-suggestion.test.ts:172`). Er
+  beschreibt, was die Entscheidung tut; der Bindestrich, den der Redakteur mitten hineingetippt
+  hat, gehört ihm und nicht dem Vorschlag. Das ist bewusst ein **anderer** Text als der an der
+  Löschmarke festgehaltene Wortlaut, den Ticket 09 vergleicht.
+- `reconcile` **entfernt** eine Auszeichnung ohne Zeile, statt sie zu verwerfen
+  (`reconcile.ts:78`). Bei einer Einfügung heißt das: ihr Text wird festgeschrieben, statt zu
+  verschwinden. So steht es in C-6 („Auszeichnungen … aus dem Dokument entfernen“), und ein
+  Verwerfen wäre eine Entscheidung, die keine Zeile mehr festhalten könnte.
+- `reason` ist verpflichtend und nicht leer (`suggestion-schema.ts:32`). Spec 001 nennt ihn
+  optional; dort gab es den Vorschlagen-Modus, in dem ein Mensch ohne Begründung vorschlug. In
+  dieser Spec ist die KI die einzige Quelle, und ihre Änderungsanweisung trägt die Begründung
+  immer. Ein `null` hätte keinen Erzeuger.
+- `Suggestion` trägt `createdAt` (`suggestion.ts:35`). Die Spec nennt es nicht. Ohne es hinge
+  die Reihenfolge mehrerer Vorschläge einer Antwort an der Aufzählung der Datenbank; mit ihm
+  gilt derselbe Stichentscheid wie bei Thread und Nachricht.
+- Die Vorschlagszeile ist die einzige, die **fortgeschrieben** wird (`draft-storage.ts:118`) —
+  Thread und Nachricht stehen einmal fest. Geschrieben wird über `updateMany` mit
+  anschließendem `create` statt über einen Upsert: nur so scheitert eine Nutzlast laut, die die
+  Kennung eines fremden Vorschlags trägt. Gepinnt in `draft-storage.test.ts:369`.
+- Die Entscheidungs-Kommandos geben ihre **Transaktion** heraus (`decide-suggestion.ts:23`),
+  nicht wie `suggestChange` den fertigen Zustand: der Editor muss sie an seine Ansicht
+  schicken, und wer ohne Browser prüft, wendet sie selbst an — dieselbe Form wie `anchorThread`.
+- Ein Blockart-Vorschlag, dessen Block inzwischen **eingerückt** wurde, lässt sich nicht mehr
+  übernehmen, wohl aber verwerfen (`decide-suggestion.ts:80`). Die Spec regelt nur das Anlegen
+  in einem Listenpunkt (US-7.5). Ohne die Ablehnung meldete das Übernehmen Erfolg, ohne die
+  Blockart zu setzen — ProseMirror verweigert die Umformung stumm, weil ein `listItem` keine
+  Überschrift trägt. Die Regel steht jetzt an **einer** Stelle (`block-kind.ts:14`), die Anlegen
+  und Entscheiden gemeinsam fragen. Gefunden von der Code-Review.
+
+**Unresolved:**
+- Eine Nutzlast kann den Status einer entschiedenen Zeile auf `pending` zurückdrehen und ihren
+  Schnappschuss löschen (`draft-storage.ts:130`); der nächste Ladevorgang räumte die Zeile dann
+  als offen-ohne-Auszeichnung weg. Erreichbar allein über zwei gleichzeitig geöffnete Tabs
+  desselben Drafts — ausdrücklicher Non-goal der Spec („Keine gleichzeitige Bearbeitung eines
+  fremd geöffneten Drafts“). Eine Sperre auf `status: 'pending'` im `where` verböte zugleich das
+  gewöhnliche erneute Speichern einer längst entschiedenen Zeile; das war der Grund, es nicht zu
+  bauen. Befund der Code-Review, mit Begründung stehen gelassen.
+- Ein Ladevorgang, der etwas zu bereinigen findet, schreibt zurück und hebt damit `updatedAt` —
+  der Draft rückt in der Startseite nach oben, ohne dass jemand ihn bearbeitet hätte
+  (`load-draft.ts:21`). Das Zurückschreiben verlangt der Ticket-Auftrag; die Nebenwirkung hängt
+  an `@updatedAt` und wäre nur mit einem zweiten Schreibweg an Prisma vorbei zu vermeiden.
+  Selten — es passiert nur, wenn Dokument und Zeilen auseinandergelaufen sind.
+
+**Ohne Qualitätsprüfung abgegeben.** Auf Anweisung lief allein die Code-Review, und die nur
+einmal ohne zweite Runde — eine bewusste Abwägung gegen die Abgabefrist. Niemand hat also
+unabhängig geprüft, ob zu jedem zitierten Kriterium das **Richtige** gebaut wurde; geprüft wurde
+die Umsetzung, nicht die Auswahl. Die Code-Review fand einen Blocker (Übernehmen im Listenpunkt
+meldete stillen Erfolg) und fünf weitere Befunde; behoben wurden der Blocker, die fehlende
+Absicherung der Vorschlags-Upsert gegen fremde Zeilen, die ungepinnten Schnappschüsse von
+`insert` und `delete`, die ungepinnten Eingangsprüfungen der neuen Nutzlast, das Stehenbleiben
+kennungsloser Auszeichnungen in `reconcile` und die Geschäftslogik im Hook (jetzt
+`threads/delete-thread.ts`). Zwei Befunde stehen oben unter `Unresolved`.
