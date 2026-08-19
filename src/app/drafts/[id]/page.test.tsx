@@ -9,6 +9,7 @@ const notFound = vi.fn(() => {
 })
 
 vi.mock('next/navigation', () => ({ notFound: () => notFound() }))
+vi.mock('@/drafts/draft-actions', () => ({ renameDraftAction: vi.fn() }))
 vi.mock('@/drafts/draft-storage', () => ({ getDraftById: vi.fn() }))
 
 const getDraftByIdMock = vi.mocked(getDraftById)

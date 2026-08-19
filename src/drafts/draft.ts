@@ -24,16 +24,37 @@ export const targetFormatSchema = z.enum(targetFormats, {
 /** Ein Titel ist eine Überschrift, kein Text; das Feld begrenzt die Eingabe schon vorher. */
 export const titleMaxLength = 200
 
+/** Anlegen und Umbenennen halten denselben Titel für gültig — eine zweite Regel wiche still ab. */
+export const draftTitleSchema = z
+  .string({ error: 'Bitte geben Sie einen Titel an.' })
+  .trim()
+  .min(1, 'Bitte geben Sie einen Titel an.')
+  .max(titleMaxLength, `Der Titel darf höchstens ${titleMaxLength} Zeichen lang sein.`)
+
 export const newDraftSchema = z.object({
-  title: z
-    .string({ error: 'Bitte geben Sie einen Titel an.' })
-    .trim()
-    .min(1, 'Bitte geben Sie einen Titel an.')
-    .max(titleMaxLength, `Der Titel darf höchstens ${titleMaxLength} Zeichen lang sein.`),
+  title: draftTitleSchema,
   targetFormat: targetFormatSchema,
 })
 
 export type NewDraft = z.infer<typeof newDraftSchema>
+
+/**
+ * Die Kennung kommt nie aus einem Eingabefeld, sondern aus der geladenen Seite. Geprüft wird
+ * sie trotzdem: sie erreicht den Endpunkt aus dem Browser. Absichtlich nicht gegen die
+ * Gestalt von `cuid` — das wäre die Speicherform, die hier nichts zu sagen hat. Die Meldung
+ * benennt die fehlende Kennung, nicht einen unbekannten Draft: dass es die Zeile nicht gibt,
+ * merkt erst der Datenzugriff.
+ */
+const draftIdSchema = z
+  .string({ error: 'Die Kennung des Drafts fehlt.' })
+  .trim()
+  .min(1, 'Die Kennung des Drafts fehlt.')
+
+export const renameDraftSchema = z.object({ id: draftIdSchema, title: draftTitleSchema })
+
+export type RenameDraft = z.infer<typeof renameDraftSchema>
+
+export const deleteDraftSchema = z.object({ id: draftIdSchema })
 
 /** Was die Startseite je Draft zeigt — ohne das Dokument, das sie nicht darstellt. */
 export type DraftSummary = {

@@ -2,8 +2,9 @@ import { readFile } from 'node:fs/promises'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import '@/db/test-database'
 import { revalidatePath } from 'next/cache'
-import { getDraftById } from './draft-storage'
-import { createDraftAction } from './draft-actions'
+import { createDraftRecord, getDraftById } from './draft-storage'
+import { createEmptyDocument } from '@/editor/document'
+import { createDraftAction, deleteDraftAction, renameDraftAction } from './draft-actions'
 
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }))
 
@@ -85,10 +86,117 @@ describe('Endpunkt „Draft anlegen“', () => {
   })
 })
 
+async function createExistingDraft() {
+  return createDraftRecord({ title: 'Baumpflege', targetFormat: 'linkedin-post' }, createEmptyDocument())
+}
+
 async function getDraftsCount() {
   const { prisma } = await import('@/db/prisma')
   return prisma.draft.count()
 }
+
+describe('Endpunkt „Draft umbenennen“', () => {
+  it('setzt den neuen Titel und schneidet Leerraum ab', async () => {
+    const draft = await createExistingDraft()
+
+    const result = await renameDraftAction({ id: draft.id, title: '  Redispatch 2.0  ' })
+
+    expect(result).toEqual({ ok: true })
+    expect(await getDraftById(draft.id)).toMatchObject({ title: 'Redispatch 2.0' })
+  })
+
+  /**
+   * Beides ist nötig und löst Verschiedenes: die Liste zeigt den neuen Titel, und der
+   * festgehaltene Router-Eintrag der Editor-Seite zeigt ihn beim Zurückkommen ebenfalls.
+   */
+  it('entwertet Startseite und Editor-Seite des Drafts', async () => {
+    const draft = await createExistingDraft()
+
+    await renameDraftAction({ id: draft.id, title: 'Redispatch 2.0' })
+
+    expect(revalidatePath).toHaveBeenCalledWith('/')
+    expect(revalidatePath).toHaveBeenCalledWith(`/drafts/${draft.id}`)
+  })
+
+  it('weist einen leeren Titel mit einer Meldung am Feld ab und ändert nichts', async () => {
+    const draft = await createExistingDraft()
+
+    const result = await renameDraftAction({ id: draft.id, title: '   ' })
+
+    expect(result).toEqual({ ok: false, fieldErrors: { title: 'Bitte geben Sie einen Titel an.' } })
+    expect(await getDraftById(draft.id)).toMatchObject({ title: 'Baumpflege' })
+    expect(revalidatePath).not.toHaveBeenCalled()
+  })
+
+  it('weist einen Titel ab, der keine Überschrift mehr ist', async () => {
+    const draft = await createExistingDraft()
+
+    const result = await renameDraftAction({ id: draft.id, title: 'x'.repeat(201) })
+
+    expect(result).toMatchObject({ ok: false })
+    expect(await getDraftById(draft.id)).toMatchObject({ title: 'Baumpflege' })
+  })
+
+  it('weist eine Nutzlast ohne brauchbare Kennung ab, ohne etwas anzufassen', async () => {
+    const draft = await createExistingDraft()
+
+    for (const input of [null, 'Redispatch', { title: 'Redispatch' }, { id: '  ', title: 'X' }]) {
+      expect(await renameDraftAction(input)).toMatchObject({ ok: false })
+    }
+
+    expect(await getDraftById(draft.id)).toMatchObject({ title: 'Baumpflege' })
+    expect(revalidatePath).not.toHaveBeenCalled()
+  })
+
+  /** Was das Schema nicht kennt, darf nicht bis in die Zeile durchschlagen. */
+  it('lässt untergeschobene Felder fallen, statt sie zu speichern', async () => {
+    const draft = await createExistingDraft()
+
+    await renameDraftAction({
+      id: draft.id,
+      title: 'Redispatch 2.0',
+      targetFormat: 'editorial-paragraph',
+      doc: '"kaputt"',
+    })
+
+    expect(await getDraftById(draft.id)).toMatchObject({
+      title: 'Redispatch 2.0',
+      targetFormat: 'linkedin-post',
+      doc: { type: 'doc', content: [{ type: 'paragraph' }] },
+    })
+  })
+})
+
+describe('Endpunkt „Draft löschen“', () => {
+  it('entfernt den Draft', async () => {
+    const draft = await createExistingDraft()
+
+    const result = await deleteDraftAction({ id: draft.id })
+
+    expect(result).toEqual({ ok: true })
+    expect(await getDraftById(draft.id)).toBeNull()
+  })
+
+  it('entwertet Startseite und Editor-Seite des Drafts', async () => {
+    const draft = await createExistingDraft()
+
+    await deleteDraftAction({ id: draft.id })
+
+    expect(revalidatePath).toHaveBeenCalledWith('/')
+    expect(revalidatePath).toHaveBeenCalledWith(`/drafts/${draft.id}`)
+  })
+
+  it('weist eine Nutzlast ohne brauchbare Kennung ab, ohne etwas zu löschen', async () => {
+    const draft = await createExistingDraft()
+
+    for (const input of [null, 'draft-1', {}, { id: '  ' }, { id: 42 }]) {
+      expect(await deleteDraftAction(input)).toEqual({ ok: false })
+    }
+
+    expect(await getDraftById(draft.id)).not.toBeNull()
+    expect(revalidatePath).not.toHaveBeenCalled()
+  })
+})
 
 describe('Form der Endpunkte', () => {
   /**

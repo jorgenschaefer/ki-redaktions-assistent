@@ -4,7 +4,13 @@
  */
 import { prisma } from '@/db/prisma'
 import { editorDocumentSchema, type EditorDocument } from '@/editor/document'
-import { targetFormatSchema, type Draft, type DraftSummary, type NewDraft } from './draft'
+import {
+  targetFormatSchema,
+  type Draft,
+  type DraftSummary,
+  type NewDraft,
+  type RenameDraft,
+} from './draft'
 
 type DraftRow = {
   id: string
@@ -26,6 +32,20 @@ export async function createDraftRecord(newDraft: NewDraft, doc: EditorDocument)
   })
 
   return toDraft(row)
+}
+
+/** Benennt die Spalte, die es schreibt: ein Streuoperator ließe die Nutzlast mehr setzen. */
+export async function renameDraftRecord(rename: RenameDraft): Promise<void> {
+  await prisma.draft.update({ where: { id: rename.id }, data: { title: rename.title } })
+}
+
+/**
+ * Löscht den Draft. Er ist die Aggregatwurzel: was an ihm hängt, fällt mit ihm, und zwar über
+ * die Kaskade am Fremdschlüssel der Kindzeile — hier steht bewusst keine Liste dessen, was
+ * zum Aggregat gehört, die neben dem Schema veralten könnte.
+ */
+export async function deleteDraftRecord(id: string): Promise<void> {
+  await prisma.draft.delete({ where: { id } })
 }
 
 export async function getDraftsByLastChange(): Promise<DraftSummary[]> {

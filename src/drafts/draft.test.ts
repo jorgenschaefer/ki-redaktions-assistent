@@ -1,6 +1,12 @@
 import { z } from 'zod'
 import { describe, expect, it } from 'vitest'
-import { newDraftSchema, targetFormatLabels, toFieldErrors } from './draft'
+import {
+  deleteDraftSchema,
+  newDraftSchema,
+  renameDraftSchema,
+  targetFormatLabels,
+  toFieldErrors,
+} from './draft'
 
 describe('neuer Draft', () => {
   it('nimmt Titel und Zielformat an und schneidet Leerraum ab', () => {
@@ -92,5 +98,51 @@ describe('Feldmeldungen', () => {
     expect(result.success).toBe(false)
     if (result.success) throw new Error('unerreichbar')
     expect(toFieldErrors(result.error)).toEqual({})
+  })
+})
+
+describe('Draft umbenennen', () => {
+  it('nimmt Kennung und neuen Titel an und schneidet Leerraum ab', () => {
+    const parsed = renameDraftSchema.parse({ id: 'draft-1', title: '  Redispatch 2.0  ' })
+
+    expect(parsed).toEqual({ id: 'draft-1', title: 'Redispatch 2.0' })
+  })
+
+  /** Umbenennen und Anlegen halten denselben Titel für gültig; eine zweite Regel wiche ab. */
+  it('hält am Titel dieselben Regeln wie das Anlegen', () => {
+    for (const title of ['', '   ', undefined, null, 42]) {
+      expect(renameDraftSchema.safeParse({ id: 'draft-1', title }).error?.issues[0]).toMatchObject({
+        path: ['title'],
+        message: 'Bitte geben Sie einen Titel an.',
+      })
+    }
+
+    expect(
+      renameDraftSchema.safeParse({ id: 'draft-1', title: 'x'.repeat(201) }).error?.issues[0],
+    ).toMatchObject({
+      path: ['title'],
+      message: 'Der Titel darf höchstens 200 Zeichen lang sein.',
+    })
+    expect(renameDraftSchema.safeParse({ id: 'draft-1', title: 'x'.repeat(200) }).success).toBe(true)
+  })
+
+  it('verlangt eine Kennung, statt eine leere zu übernehmen', () => {
+    for (const id of ['', '   ', undefined, null, 42]) {
+      expect(renameDraftSchema.safeParse({ id, title: 'Redispatch' }).error?.issues[0]?.path).toEqual([
+        'id',
+      ])
+    }
+  })
+})
+
+describe('Draft löschen', () => {
+  it('nimmt die Kennung des Drafts an', () => {
+    expect(deleteDraftSchema.parse({ id: 'draft-1' })).toEqual({ id: 'draft-1' })
+  })
+
+  it('verlangt eine Kennung, statt einen beliebigen Draft zu treffen', () => {
+    for (const id of ['', '   ', undefined, null, 42]) {
+      expect(deleteDraftSchema.safeParse({ id }).error?.issues[0]?.path).toEqual(['id'])
+    }
   })
 })

@@ -4,8 +4,11 @@ import type { DraftSummary } from '@/drafts/draft'
 import { getDraftsByLastChange } from '@/drafts/draft-storage'
 import HomePage, { dynamic } from './page'
 
-vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }))
-vi.mock('@/drafts/draft-actions', () => ({ createDraftAction: vi.fn() }))
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }) }))
+vi.mock('@/drafts/draft-actions', () => ({
+  createDraftAction: vi.fn(),
+  deleteDraftAction: vi.fn(),
+}))
 vi.mock('@/drafts/draft-storage', () => ({ getDraftsByLastChange: vi.fn() }))
 
 const getDraftsByLastChangeMock = vi.mocked(getDraftsByLastChange)

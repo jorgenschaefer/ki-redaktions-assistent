@@ -1,12 +1,9 @@
 import Link from 'next/link'
 import type { DraftSummary } from './draft'
+import { DraftTitleField } from './draft-title-field'
 import { TargetFormatBadge } from './target-format-badge'
 
-/**
- * Der Kopfbereich der Editor-Seite. Das Titelfeld nimmt noch keine Änderung an — Umbenennen
- * ist ein eigener Schritt; bis dahin ist ein Feld, das stillschweigend verwirft, die
- * schlechtere Zusage als eines, das sichtbar nicht schreibt.
- */
+/** Der Kopfbereich der Editor-Seite: Rückweg zur Liste, Titel zum Umbenennen, Zielformat. */
 export function DraftHeader({ draft }: { draft: DraftSummary }) {
   return (
     <header className="border-rule bg-paper-raised/70 border-b">
@@ -18,12 +15,7 @@ export function DraftHeader({ draft }: { draft: DraftSummary }) {
           Alle Drafts
         </Link>
         <span className="bg-rule h-5 w-px shrink-0" aria-hidden="true" />
-        <input
-          aria-label="Titel"
-          readOnly
-          value={draft.title}
-          className="text-ink placeholder:text-muted min-w-0 flex-1 border-0 bg-transparent font-serif text-lg tracking-tight outline-none"
-        />
+        <DraftTitleField draft={draft} />
         <TargetFormatBadge targetFormat={draft.targetFormat} />
       </div>
     </header>

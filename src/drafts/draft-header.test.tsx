@@ -1,7 +1,18 @@
 import { render, screen } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import userEvent from '@testing-library/user-event'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { DraftSummary } from './draft'
+import { renameDraftAction } from './draft-actions'
 import { DraftHeader } from './draft-header'
+
+vi.mock('./draft-actions', () => ({ renameDraftAction: vi.fn() }))
+
+const renameDraftActionMock = vi.mocked(renameDraftAction)
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  renameDraftActionMock.mockResolvedValue({ ok: true })
+})
 
 const draft: DraftSummary = {
   id: 'draft-1',
@@ -41,9 +52,20 @@ describe('Kopfbereich der Editor-Seite', () => {
     expect(screen.getByRole('link', { name: 'Alle Drafts' })).toHaveAttribute('href', '/')
   })
 
-  it('nimmt am Titel noch keine Änderung an', () => {
+  /**
+   * Nicht nur schreibbar, sondern angeschlossen: ein Feld, das Eingaben annimmt und nirgends
+   * hinschreibt, verwürfe sie stillschweigend — der Grund, aus dem es vorher gesperrt war.
+   */
+  it('lässt den Titel im Feld umbenennen und speichert ihn', async () => {
     render(<DraftHeader draft={draft} />)
+    expect(screen.getByLabelText('Titel')).not.toHaveAttribute('readonly')
 
-    expect(screen.getByLabelText('Titel')).toHaveAttribute('readonly')
+    await userEvent.clear(screen.getByLabelText('Titel'))
+    await userEvent.type(screen.getByLabelText('Titel'), 'Redispatch 2.0{Enter}')
+
+    expect(renameDraftActionMock).toHaveBeenCalledWith({
+      id: 'draft-1',
+      title: 'Redispatch 2.0',
+    })
   })
 })

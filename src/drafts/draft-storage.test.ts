@@ -1,9 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import '@/db/test-database'
 import { prisma } from '@/db/prisma'
-import type { NewDraft } from './draft'
+import type { NewDraft, RenameDraft } from './draft'
 import { createEmptyDocument } from '@/editor/document'
-import { createDraftRecord, getDraftById, getDraftsByLastChange } from './draft-storage'
+import {
+  createDraftRecord,
+  deleteDraftRecord,
+  getDraftById,
+  getDraftsByLastChange,
+  renameDraftRecord,
+} from './draft-storage'
 
 const emptyDocument = createEmptyDocument()
 
@@ -120,5 +126,117 @@ describe('Draft-Datenzugriff', () => {
       targetFormat: 'linkedin-post',
       updatedAt: newer.updatedAt,
     })
+  })
+})
+
+describe('Draft umbenennen', () => {
+  it('setzt den neuen Titel und lässt Zielformat und Dokument stehen', async () => {
+    const created = await createDraftRecord(
+      { title: 'Baumpflege', targetFormat: 'linkedin-post' },
+      emptyDocument,
+    )
+
+    await renameDraftRecord({ id: created.id, title: 'Redispatch 2.0' })
+
+    expect(await getDraftById(created.id)).toMatchObject({
+      id: created.id,
+      title: 'Redispatch 2.0',
+      targetFormat: 'linkedin-post',
+      doc: emptyDocument,
+    })
+  })
+
+  /** Dieselbe zweite Verteidigungslinie wie beim Anlegen: die Nutzlast wählt keine Spalte. */
+  it('schreibt nur den Titel — nichts sonst', async () => {
+    const created = await createDraftRecord(
+      { title: 'Baumpflege', targetFormat: 'linkedin-post' },
+      emptyDocument,
+    )
+
+    await renameDraftRecord({
+      id: created.id,
+      title: 'Redispatch 2.0',
+      targetFormat: 'editorial-paragraph',
+      doc: '"kaputt"',
+    } as RenameDraft)
+
+    expect(await getDraftById(created.id)).toMatchObject({
+      targetFormat: 'linkedin-post',
+      doc: emptyDocument,
+    })
+  })
+
+  it('meldet einen unbekannten Draft laut, statt still nichts zu tun', async () => {
+    await expect(renameDraftRecord({ id: 'gibtesnicht', title: 'Redispatch' })).rejects.toThrow()
+  })
+
+  /**
+   * Umbenennen ist eine Änderung. Die Liste führt „zuletzt geändert zuerst“, also gehört der
+   * umbenannte Draft an ihre Spitze — und nur weil das gilt, muss ein Verlassen des Feldes,
+   * das nichts geändert hat, den Endpunkt gar nicht erst rufen.
+   */
+  it('gilt als Änderung und hebt den Draft an die Spitze der Liste', async () => {
+    const older = await createDraftRecord(
+      { title: 'Älter', targetFormat: 'linkedin-post' },
+      emptyDocument,
+    )
+    const newer = await createDraftRecord(
+      { title: 'Neuer', targetFormat: 'linkedin-post' },
+      emptyDocument,
+    )
+    await prisma.draft.update({
+      where: { id: older.id },
+      data: { updatedAt: new Date('2020-01-01T00:00:00Z') },
+    })
+    await prisma.draft.update({
+      where: { id: newer.id },
+      data: { updatedAt: new Date('2020-01-02T00:00:00Z') },
+    })
+    expect(await getDraftTitles()).toEqual(['Neuer', 'Älter'])
+
+    await renameDraftRecord({ id: older.id, title: 'Älter, umbenannt' })
+
+    expect(await getDraftTitles()).toEqual(['Älter, umbenannt', 'Neuer'])
+  })
+})
+
+async function getDraftTitles() {
+  return (await getDraftsByLastChange()).map((summary) => summary.title)
+}
+
+describe('Draft löschen', () => {
+  /**
+   * Der Draft ist die Aggregatwurzel: was an ihm hängt, fällt mit ihm. Sobald Threads,
+   * Nachrichten und Vorschläge im Datenmodell stehen, gehört je ein Kind in diesen Test —
+   * bis dahin belegt er die Wurzel allein.
+   */
+  it('nimmt beim Löschen alles mit, was am Draft hängt', async () => {
+    const created = await createDraftRecord(
+      { title: 'Baumpflege', targetFormat: 'linkedin-post' },
+      emptyDocument,
+    )
+
+    await deleteDraftRecord(created.id)
+
+    expect(await getDraftById(created.id)).toBeNull()
+  })
+
+  it('lässt die anderen Drafts stehen', async () => {
+    const doomed = await createDraftRecord(
+      { title: 'Verworfen', targetFormat: 'linkedin-post' },
+      emptyDocument,
+    )
+    const kept = await createDraftRecord(
+      { title: 'Behalten', targetFormat: 'linkedin-post' },
+      emptyDocument,
+    )
+
+    await deleteDraftRecord(doomed.id)
+
+    expect((await getDraftsByLastChange()).map((summary) => summary.id)).toEqual([kept.id])
+  })
+
+  it('meldet einen unbekannten Draft laut, statt still nichts zu tun', async () => {
+    await expect(deleteDraftRecord('gibtesnicht')).rejects.toThrow()
   })
 })

@@ -6,7 +6,10 @@ type HintBarProps = {
   role?: AriaRole
 }
 
-/** Der gelbe Streifen der Korrekturfahne: erklärt eine Sperre oder warnt vor veraltetem Text. */
+/**
+ * Der gelbe Streifen der Korrekturfahne: erklärt eine Sperre, warnt vor veraltetem Text oder
+ * berichtet, was mit einer Eingabe geschehen ist.
+ */
 export function HintBar({ children, role = 'status' }: HintBarProps) {
   return (
     <div
