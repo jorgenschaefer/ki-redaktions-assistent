@@ -1,6 +1,6 @@
 ---
 id: 09
-status: todo
+status: done
 depends_on: [08]
 spec: ../specs/002-vorschlaege-der-ki-im-thread.md
 spec_hash: 770638902faa
@@ -36,3 +36,16 @@ spec_hash: 770638902faa
 - US-9.3 pinnt am Kommando gegen einen nackten `EditorState`: das Übernehmen eines veralteten Vorschlags muss dort abgelehnt werden, wo keine Oberfläche davorsteht.
 - US-9.4 braucht ein Dokument, aus dem die Auszeichnungen eines noch offenen Vorschlags getilgt wurden, ohne dass `reconcile` dazwischenlief — der Zustand, den eine Löschung im Editor mitten in der Sitzung erzeugt.
 - **Ein reiner `insert` kann nur über US-9.4 veralten, nie über US-9.1.** Er trägt keine `deletion`-Marke, hat also keinen festgehaltenen Wortlaut und keinen Bereich zu vergleichen; solange seine Einfügemarke im Dokument steht, ist er offen. Ein Test hält das fest, damit niemand einen Vergleich erfindet, für den es keine Vergleichsgröße gibt.
+
+## Record
+**Commit:** ebf6b24
+**Decisions:**
+- Die Spec benennt die Zustände nicht. Gewählt: `open`, `text-changed`, `markup-gone`; die geänderte Ausgangsblockart teilt sich `text-changed` mit dem geänderten Wortlaut, weil die Karte in beiden Fällen dasselbe zu sagen hat — `src/suggestions/suggestion-staleness.ts:31`.
+- Die veraltete Ausgangsblockart ist im Editor nicht herstellbar: der Umbruchschutz lehnt jede Umtypung eines Blocks ab, solange dessen Vorschlag offen ist, und trüge die Transaktion das Attribut mit, nähme der Markenwächter es ihr wieder ab. Gemessen an einem gebauten Dokument statt an einer Bearbeitung, weil die Sperre den Fall abfängt, der aus dem Speicher hereinkommt — `src/suggestions/test-documents.ts:47`. Verworfen: den Fall als unerreichbar zu streichen; die Spec verlangt ihn ausdrücklich im Modul.
+- Eine Löschmarke ohne festgehaltenen Wortlaut gilt als veraltet und nicht als offen. Die Spec schweigt dazu; gewählt ist die Richtung, die nichts vernichten kann — `src/suggestions/suggestion-staleness.ts:88`.
+- Zwei Prüfungen aus Ticket 08 hielten fest, dass ein Vorschlag übernehmbar bleibt, in den der Redakteur hineingeschrieben hat. Genau das kehrt US-9.1 um. Sie stehen jetzt auf den Fällen, die es weiterhin gibt — unmarkierter Text **neben** den Marken beim Übernehmen (`src/suggestions/decide-suggestion.test.ts:119`) und der Protokollschnappschuss beim Verwerfen (`:209`) — statt gestrichen zu sein.
+**Unresolved:**
+- Eine offene Zeile ohne Auszeichnung ist im Modul nicht verwerfbar: `rejectSuggestion` meldet `not-pending`. Beurteilt als richtig — im Dokument ist nichts mehr zu ändern, und die Zeile auf `rejected` zu setzen gehört der Karte aus Ticket 11, die den Zustand kennt. Der Kommentar am Ergebnistyp nennt den Fall jetzt ausdrücklich — `src/suggestions/decide-suggestion.ts:23`.
+- Der Protokollschnappschuss eines verworfenen, veralteten `setBlockType` hält die ursprüngliche Ausgangsblockart fest, obwohl der Block eine andere trägt. Spec-konform: der Schnappschuss beschreibt den Vorschlag, nicht das Dokument.
+- `isSuggestionStale` läuft für **eine** Kennung dreimal durch das Dokument. Belassen; die Sperre läuft je Entscheidung, nicht je Tastendruck.
+- **Das Ticket ist ohne Qualitätsprüfung ausgeliefert** — auf ausdrückliche Anweisung, als Abwägung gegen die Abgabefrist. Gelaufen ist allein die Codeprüfung, und die nur eine Runde. Ihre Befunde sind eingearbeitet, darunter ein echter Fehler: die Erkennung maß einen Vorschlag am Wortlaut einer **fremden** Löschmarke, wenn zwei über demselben Text lagen.
