@@ -30,6 +30,25 @@ Ein Eintrag hier ist nicht abgelehnt, sondern vertagt. `/discovery` liest diese 
 
 ## Zurückgestellt ohne Zieltermin
 
+### Entprelltes Autospeichern
+
+**Problem:** Gespeichert wird beim Verlassen des Feldes, bei `visibilitychange`,
+bei `beforeunload` und vor jedem KI-Aufruf. Wer tippt und dabei den Browser
+verliert — Absturz, Stromausfall, geschlossener Laptop ohne sauberes Entladen —
+verliert den angefangenen Absatz. Ein entprelltes Speichern während des Tippens
+schlösse die Lücke.
+
+**Warum vertagt:** Die Auslöser decken jeden realistischen Weg aus der Seite ab;
+was bleibt, ist der Absturz. Der teure Teil ist nicht das Entprellen selbst,
+sondern seine Wechselwirkung mit dem Vorschlagsmodell: C-14 verlangt, dass ein
+zwischenzeitliches Speichern **weder die Gruppierung von Vorschlägen noch den
+festgehaltenen Wortlaut** verändert, und das ist mit gefälschten Zeitgebern zu
+prüfen. Dieselbe Eingabefolge muss mit und ohne Speichern dasselbe ergeben.
+
+**Würde berühren:** Den Schreibweg des Editors, C-14, und die Tests, die
+Speichern gegen Vorschlagsgruppierung stellen. Nicht das Datenmodell — die
+Speicheroperation selbst gibt es bereits.
+
 ### Blockart vorschlagen — `blockTypeChange` liegt gebaut, aber ungenutzt
 
 **Problem:** Ticket 04 hat die vierte Auszeichnung vollständig gebaut: das

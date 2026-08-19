@@ -90,6 +90,10 @@ Die KI schreibt das Dokument nie neu. Sie schlägt einzelne, begründete Änderu
 - **Kein Export** (PDF, DOCX, formatierte Zwischenablage), **keine Bilder, Links, Tabellen oder Fußnoten.**
 - **Kein Self-Check** — siehe Priorisierung.
 
+**Aus dem Speichermodell:**
+
+- **Gespeichert wird beim Verlassen des Titel- oder Textfeldes, beim Wechsel aus dem Tab, beim Schließen und vor jedem KI-Aufruf** — nicht laufend während des Tippens. Stirbt der Browser mitten im Satz (Absturz, Stromausfall), ist der angefangene Absatz verloren; alles, was einen dieser Auslöser passiert hat, überlebt den Reload unverändert. Entprelltes Speichern während des Tippens ist bewusst zurückgestellt, siehe [`specs/IDEAS.md`](specs/IDEAS.md).
+
 **Aus dem Betriebsmodell:**
 
 - **Einzelnutzerbetrieb ohne Authentifizierung**, auf SQLite ohne Nebenläufigkeit. Zwei gleichzeitig geöffnete Browser-Tabs auf demselben Draft überschreiben sich gegenseitig — das wird nicht abgefangen. Die Validierung jeder Eingabe gilt trotzdem.
