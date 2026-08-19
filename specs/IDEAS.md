@@ -30,6 +30,28 @@ Ein Eintrag hier ist nicht abgelehnt, sondern vertagt. `/discovery` liest diese 
 
 ## Zurückgestellt ohne Zieltermin
 
+### Blockart vorschlagen — `blockTypeChange` liegt gebaut, aber ungenutzt
+
+**Problem:** Ticket 04 hat die vierte Auszeichnung vollständig gebaut: das
+`blockTypeChange`-Attribut mit Ausgangs- und Zielblockart, seine Behandlung im
+Marken-Plugin und seinen Zweig in der C-5-Prüffunktion. Die MVP-Spec erzeugt es
+nirgends — die KI schlägt nur Textänderungen vor, und der Vorschlagen-Modus, in
+dem ein Mensch eine Blockart vorgeschlagen hätte, entfällt.
+
+**Warum vertagt:** Eine Blockart-Änderung ist der einzige Vorschlag, der sich
+nicht als Zitat und Ersatz ausdrücken lässt; sie bräuchte einen zweiten
+Antwortweg im KI-Adapter, eine eigene Darstellung im Text und eine eigene Karte.
+Das ist unter der Frist nicht bezahlbar, und die Aufgabenstellung fragt nicht danach.
+
+**Würde berühren:** Den Adapter (ein zweiter Antworttyp neben Zitat/Ersatz), die
+Diff-Darstellung (eine Blockart-Änderung hat keinen durchgestrichenen Text), die
+Karte in der Seitenleiste. **Nicht** das Schema, das Plugin oder die Invarianten —
+die stehen schon.
+
+**Bewusst gebaut, bevor es gebraucht wird.** Die MVP-Spec hält das fest, damit
+`/trace` es nicht als Wildwuchs meldet. Wer es wiederbelebt, findet die
+Mechanik samt Tests vor.
+
 ### Automatischer Retry bei nicht zuordenbarem Anker
 
 **Problem:** Zitiert die KI einen Anker, der nicht vorkommt oder mehrfach vorkommt, geht der Vorschlag verloren — der Nutzer sieht nur „nicht zuordenbar" und muss selbst neu fragen.
