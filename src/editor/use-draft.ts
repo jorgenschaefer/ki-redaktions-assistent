@@ -6,7 +6,8 @@ import type { Editor, JSONContent } from '@tiptap/react'
 import { saveDraftAction } from '@/drafts/draft-actions'
 import { suggestionBreakGuardKey } from '@/suggestions/suggestion-break-guard'
 import type { Draft, DraftSaveState } from '@/drafts/draft'
-import { anchorThread, removeThreadAnchor } from '@/threads/anchor-thread'
+import { anchorThread } from '@/threads/anchor-thread'
+import { deleteThread as deleteThreadFromDocument } from '@/threads/delete-thread'
 import { threadsInDocumentOrder } from '@/threads/marked-place'
 import type { Message, Thread } from '@/threads/thread'
 import { editorExtensions } from './extensions'
@@ -166,7 +167,7 @@ export function useDraft(draft: Draft): {
       editor.view.dispatch(transaction)
       changeThreads((current) => [
         ...current,
-        { ...thread, createdAt: new Date(), messages: [writtenByRedakteur(body)] },
+        { ...thread, createdAt: new Date(), messages: [writtenByRedakteur(body)], suggestions: [] },
       ])
     },
     [changeThreads, editor],
@@ -186,13 +187,16 @@ export function useDraft(draft: Draft): {
     [changeThreads],
   )
 
-  /**
-   * Löschen fragt nicht nach: es nimmt dem Dokument den Anker und der Seitenleiste die Karte.
-   * Der Text bleibt, wie er stand — eine Ankermarke trägt keinen.
-   */
+  /** Löschen fragt nicht nach: es nimmt dem Dokument den Thread und der Seitenleiste die Karte. */
   const deleteThread = useCallback(
     (threadId: string) => {
-      if (editor) editor.view.dispatch(removeThreadAnchor(editor.state, threadId))
+      const deleted = currentThreads.current.find((thread) => thread.id === threadId)
+
+      if (editor && deleted) {
+        for (const transaction of deleteThreadFromDocument(editor.state, deleted)) {
+          editor.view.dispatch(transaction)
+        }
+      }
 
       changeThreads((current) => current.filter((thread) => thread.id !== threadId))
     },

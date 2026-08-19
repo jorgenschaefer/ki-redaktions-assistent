@@ -24,13 +24,14 @@ model Draft {
 /// Eine an einer Textstelle verankerte Karte. Die Kennung kommt aus der Ankermarke im
 /// Dokument und wird deshalb nicht hier vergeben.
 model Thread {
-  id         String    @id
-  draftId    String
-  draft      Draft     @relation(fields: [draftId], references: [id], onDelete: Cascade)
+  id          String       @id
+  draftId     String
+  draft       Draft        @relation(fields: [draftId], references: [id], onDelete: Cascade)
   /// Der beim Anlegen einmal festgehaltene verankerte Wortlaut; er wird nie fortgeschrieben.
-  quotedText String
-  createdAt  DateTime
-  messages   Message[]
+  quotedText  String
+  createdAt   DateTime
+  messages    Message[]
+  suggestions Suggestion[]
 
   @@index([draftId])
 }
@@ -43,6 +44,24 @@ model Message {
   thread    Thread   @relation(fields: [threadId], references: [id], onDelete: Cascade)
   author    String
   body      String
+  createdAt DateTime
+
+  @@index([threadId])
+}
+
+/// Ein einzeln entscheidbarer Vorschlag der KI. Position, Wortlaut und Ausgangsblockart stehen
+/// im Dokument; hier steht nur, was nach dem Schreiben nicht mehr zurückgenommen wird. Die
+/// Kennung kommt aus den Auszeichnungen und wird deshalb nicht hier vergeben.
+model Suggestion {
+  id        String   @id
+  threadId  String
+  thread    Thread   @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  reason    String
+  /// Aufzählung als Zeichenkette, weil SQLite unter Prisma keine kennt.
+  status    String
+  /// Der Protokollschnappschuss, erst beim Entscheiden geschrieben — als JSON, weil er je
+  /// Vorschlagsart andere Felder trägt.
+  decision  String?
   createdAt DateTime
 
   @@index([threadId])

@@ -230,7 +230,7 @@ describe('Endpunkt „Draft speichern“', () => {
     expect((await getDraftById(draft.id))?.doc).toEqual(storedDocument)
   })
 
-  it('schreibt Threads und ihre Nachrichten mit dem Dokument', async () => {
+  it('schreibt Threads, Nachrichten und Vorschläge mit dem Dokument', async () => {
     const draft = await createExistingDraft()
     const thread = {
       id: 't1',
@@ -242,6 +242,15 @@ describe('Endpunkt „Draft speichern“', () => {
           author: 'redakteur',
           body: 'Klingt zu technisch.',
           createdAt: new Date('2026-08-19T10:00:00Z'),
+        },
+      ],
+      suggestions: [
+        {
+          id: 's1',
+          reason: '„Busch“ ist geläufiger.',
+          status: 'pending',
+          createdAt: new Date('2026-08-19T10:05:00Z'),
+          decision: null,
         },
       ],
     }
@@ -279,6 +288,28 @@ describe('Endpunkt „Draft speichern“', () => {
     expect(revalidatePath).not.toHaveBeenCalled()
   })
 
+  /** Jede für sich unbrauchbar: ohne Kennung, ohne Begründung, mit fremdem Status, mit halbem Schnappschuss. */
+  const unusableSuggestions = [
+    { reason: 'Genauer.', status: 'pending', createdAt: new Date(), decision: null },
+    { id: '  ', reason: 'Genauer.', status: 'pending', createdAt: new Date(), decision: null },
+    { id: 's1', reason: '  ', status: 'pending', createdAt: new Date(), decision: null },
+    { id: 's1', reason: 'Genauer.', status: 'entschieden', createdAt: new Date(), decision: null },
+    {
+      id: 's1',
+      reason: 'Genauer.',
+      status: 'accepted',
+      createdAt: new Date(),
+      decision: { kind: 'replace', deletedText: 'Baum' },
+    },
+    {
+      id: 's1',
+      reason: 'Genauer.',
+      status: 'accepted',
+      createdAt: new Date(),
+      decision: { kind: 'setBlockType', from: 'paragraph', to: 'überschrift' },
+    },
+  ]
+
   it('weist eine Nutzlast ohne brauchbares Dokument ab, ohne etwas zu schreiben', async () => {
     const draft = await createExistingDraft()
 
@@ -300,9 +331,23 @@ describe('Endpunkt „Draft speichern“', () => {
             quotedText: 'Baum',
             createdAt: new Date('2026-08-19T10:00:00Z'),
             messages: [{ id: 'm1', author: 'niemand', body: 'Hm.', createdAt: new Date() }],
+            suggestions: [],
           },
         ],
       },
+      ...unusableSuggestions.map((unusable) => ({
+        id: draft.id,
+        doc: writtenDocument,
+        threads: [
+          {
+            id: 't1',
+            quotedText: 'Baum',
+            createdAt: new Date('2026-08-19T10:00:00Z'),
+            messages: [],
+            suggestions: [unusable],
+          },
+        ],
+      })),
     ]) {
       expect(await saveDraftAction(input)).toEqual({ ok: false })
     }

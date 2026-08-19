@@ -5,6 +5,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Draft } from '@/drafts/draft'
 import { saveDraftAction } from '@/drafts/draft-actions'
 import { breakRejectedHint, suggestionBreakGuardKey } from '@/suggestions/suggestion-break-guard'
+import { committedText } from '@/suggestions/committed-text'
+import { findSuggestionKind } from '@/suggestions/suggestion-kind'
 import { suggestionMarkupGuardKey } from '@/suggestions/suggestion-markup-guard'
 import type { Editor } from '@tiptap/react'
 import type { EditorView } from '@tiptap/pm/view'
@@ -48,12 +50,32 @@ const draftWithThread: Draft = {
       id: 't1',
       quotedText: 'Baumpflege',
       createdAt: new Date('2026-08-19T10:00:00Z'),
+      suggestions: [],
       messages: [
         {
           id: 'm1',
           author: 'redakteur',
           body: 'Klingt zu technisch.',
           createdAt: new Date('2026-08-19T10:00:00Z'),
+        },
+      ],
+    },
+  ],
+}
+
+/** Derselbe Thread, unter dem noch ein offener Vorschlag zur Entscheidung steht. */
+const draftWithSuggestion: Draft = {
+  ...draftWithThread,
+  threads: [
+    {
+      ...draftWithThread.threads[0],
+      suggestions: [
+        {
+          id: 's1',
+          reason: '„Baumpflege“ ist Jargon.',
+          status: 'pending',
+          createdAt: new Date('2026-08-19T10:05:00Z'),
+          decision: null,
         },
       ],
     },
@@ -467,6 +489,22 @@ describe('Einen Thread löschen', () => {
     expect(saveDraftActionMock).toHaveBeenCalledWith(
       expect.objectContaining({ id: 'draft-1', threads: [] }),
     )
+  })
+
+  /**
+   * Löschen ist Verwerfen plus Aufräumen: die Zeilen fallen mit dem Thread, ihre
+   * Auszeichnungen müssen vorher aus dem Dokument — sonst stünde ein Diff im Text, zu dem es
+   * keine Karte mehr gibt.
+   */
+  it('verwirft die offenen Vorschläge eines gelöschten Threads', () => {
+    const { result } = renderDraft(draftWithSuggestion)
+    const editor = result.current.editor!
+
+    act(() => result.current.deleteThread('t1'))
+
+    expect(findSuggestionKind(editor.state.doc, 's1')).toBeNull()
+    expect(committedText(editor.state.doc)).toBe('Baumpflege nach')
+    expect(editor.state.doc.textContent).toBe('Baumpflege nach')
   })
 
   /** Löschen fragt nicht nach: es nimmt den Anker, nie ein geschriebenes Wort. */

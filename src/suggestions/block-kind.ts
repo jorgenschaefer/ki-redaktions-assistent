@@ -3,8 +3,23 @@
  * nötig, weil beide dasselbe verschieden zählen: der Vorschlag kennt `heading2` und
  * `heading3` als eigene Arten, das Schema kennt einen Überschriftsknoten mit einer Stufe.
  */
-import type { Node as ProseMirrorNode } from '@tiptap/pm/model'
+import type { Attrs, NodeType, Node as ProseMirrorNode, Schema } from '@tiptap/pm/model'
 import type { BlockKind } from './suggestion-markup'
+
+/**
+ * Die Blockart, die ein Vorschlag an dieser Stelle setzen dürfte. Zielfähig ist allein ein
+ * Absatz oder eine Überschrift auf **oberster Ebene**: für einen Listenpunkt gibt es keine
+ * Zielart, und das Schema ließe dort auch keine Überschrift zu.
+ *
+ * Anlegen und Entscheiden fragen dieselbe Regel — der Redakteur kann einen Block einrücken,
+ * nachdem der Vorschlag entstanden ist, und ein Übernehmen ohne diese Frage meldete Erfolg,
+ * ohne die Blockart zu setzen.
+ */
+export function targetableBlockKindAt(doc: ProseMirrorNode, position: number): BlockKind | null {
+  const $block = doc.resolve(position)
+
+  return $block.depth === 1 ? blockKindOf($block.parent) : null
+}
 
 /**
  * Ohne Blockart ist ein Block kein Ziel für einen Blockart-Vorschlag: für eine Liste gibt es
@@ -19,3 +34,23 @@ export function blockKindOf(block: ProseMirrorNode): BlockKind | null {
 
 /** Nur diese Stufen sind vorschlagbar; eine andere ist keine Blockart, sondern ein Fremdkörper. */
 const blockKindByHeadingLevel: Record<number, BlockKind> = { 2: 'heading2', 3: 'heading3' }
+
+/**
+ * Die Gegenrichtung: der Knoten, den eine Blockart im Schema meint. Sie liest dieselbe
+ * Aufstellung wie der Hinweg — eine zweite Tabelle daneben wiche still von ihr ab, sobald
+ * eine Stufe dazukäme.
+ */
+export function blockNodeFor(
+  schema: Schema,
+  kind: BlockKind,
+): { type: NodeType; attrs: Attrs | null } {
+  const level = headingLevelByBlockKind.get(kind)
+
+  return level === undefined
+    ? { type: schema.nodes.paragraph, attrs: null }
+    : { type: schema.nodes.heading, attrs: { level } }
+}
+
+const headingLevelByBlockKind = new Map(
+  Object.entries(blockKindByHeadingLevel).map(([level, kind]) => [kind, Number(level)]),
+)

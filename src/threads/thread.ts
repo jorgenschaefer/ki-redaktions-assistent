@@ -3,6 +3,8 @@
  * Verlauf. Es gibt keine Art und keinen Erledigt-Zustand — ein Thread ist entweder ein
  * Gespräch mit der KI oder eine Notiz an sich selbst, und das entscheidet allein sein Verlauf.
  */
+import type { Suggestion } from '@/suggestions/suggestion'
+
 export type MessageAuthor = 'redakteur' | 'ki'
 
 /** Chronologisch und unveränderlich: eine geschriebene Nachricht wird nie fortgeschrieben. */
@@ -23,4 +25,6 @@ export type Thread = {
   quotedText: string
   createdAt: Date
   messages: Message[]
+  /** Was die KI in diesem Thread vorgeschlagen hat — offen wie entschieden. */
+  suggestions: Suggestion[]
 }

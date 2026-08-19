@@ -5,6 +5,8 @@
 import { prisma } from '@/db/prisma'
 import type { Thread } from '@/threads/thread'
 import { messageAuthorSchema } from '@/threads/thread-schema'
+import type { Suggestion } from '@/suggestions/suggestion'
+import { decisionSnapshotSchema, suggestionStatusSchema } from '@/suggestions/suggestion-schema'
 import { editorDocumentSchema, type EditorDocument } from '@/editor/document'
 import {
   targetFormatSchema,
@@ -15,11 +17,20 @@ import {
 } from './draft'
 import type { SaveDraft } from './save-draft'
 
+type SuggestionRow = {
+  id: string
+  reason: string
+  status: string
+  decision: string | null
+  createdAt: Date
+}
+
 type ThreadRow = {
   id: string
   quotedText: string
   createdAt: Date
   messages: { id: string; author: string; body: string; createdAt: Date }[]
+  suggestions: SuggestionRow[]
 }
 
 type DraftRow = {
@@ -93,6 +104,42 @@ export async function saveDraftRecord(save: SaveDraft): Promise<void> {
           update: {},
         })
       }
+
+      await transaction.suggestion.deleteMany({
+        where: {
+          threadId: thread.id,
+          id: { notIn: thread.suggestions.map((suggestion) => suggestion.id) },
+        },
+      })
+
+      for (const suggestion of thread.suggestions) {
+        // Die einzige Zeile, die fortgeschrieben wird — und nur um das, was das Entscheiden
+        // schreibt. Begründung und Anlegezeit stehen wie überall sonst einmal fest.
+        const decided = {
+          status: suggestion.status,
+          decision: suggestion.decision && JSON.stringify(suggestion.decision),
+        }
+
+        // Erst schreiben, was diesem Thread gehört, und nur anlegen, wenn es dort nichts gab:
+        // sonst griffe eine Nutzlast mit der Kennung eines fremden Vorschlags dessen Zeile.
+        // So scheitert das Anlegen an der schon vergebenen Kennung — laut statt still.
+        const { count } = await transaction.suggestion.updateMany({
+          where: { id: suggestion.id, threadId: thread.id },
+          data: decided,
+        })
+
+        if (count === 0) {
+          await transaction.suggestion.create({
+            data: {
+              id: suggestion.id,
+              threadId: thread.id,
+              reason: suggestion.reason,
+              createdAt: suggestion.createdAt,
+              ...decided,
+            },
+          })
+        }
+      }
     }
   })
 }
@@ -130,7 +177,10 @@ export async function getDraftById(id: string): Promise<Draft | null> {
     include: {
       threads: {
         orderBy: byCreation,
-        include: { messages: { orderBy: byCreation } },
+        include: {
+          messages: { orderBy: byCreation },
+          suggestions: { orderBy: byCreation },
+        },
       },
     },
   })
@@ -162,6 +212,17 @@ function toThread(row: ThreadRow): Thread {
       body: message.body,
       createdAt: message.createdAt,
     })),
+    suggestions: row.suggestions.map(toSuggestion),
+  }
+}
+
+function toSuggestion(row: SuggestionRow): Suggestion {
+  return {
+    id: row.id,
+    reason: row.reason,
+    status: suggestionStatusSchema.parse(row.status),
+    createdAt: row.createdAt,
+    decision: row.decision ? decisionSnapshotSchema.parse(JSON.parse(row.decision)) : null,
   }
 }
 

@@ -9,7 +9,7 @@ function anchored(value: string, threadId: string) {
 }
 
 function thread(id: string, createdAt: string): Thread {
-  return { id, quotedText: id, createdAt: new Date(createdAt), messages: [] }
+  return { id, quotedText: id, createdAt: new Date(createdAt), messages: [], suggestions: [] }
 }
 
 function idsOf(threads: Thread[]): string[] {

@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Draft } from '@/drafts/draft'
-import { getDraftById } from '@/drafts/draft-storage'
+import { loadDraft } from '@/drafts/load-draft'
 import DraftPage, { dynamic } from './page'
 
 const notFound = vi.fn(() => {
@@ -13,9 +13,9 @@ vi.mock('@/drafts/draft-actions', () => ({
   renameDraftAction: vi.fn(),
   saveDraftAction: vi.fn(),
 }))
-vi.mock('@/drafts/draft-storage', () => ({ getDraftById: vi.fn() }))
+vi.mock('@/drafts/load-draft', () => ({ loadDraft: vi.fn() }))
 
-const getDraftByIdMock = vi.mocked(getDraftById)
+const loadDraftMock = vi.mocked(loadDraft)
 
 const draft: Draft = {
   id: 'draft-1',
@@ -32,18 +32,18 @@ const draft: Draft = {
 beforeEach(() => vi.clearAllMocks())
 
 describe('Editor-Seite eines Drafts', () => {
-  it('lädt den Draft serverseitig und zeigt seinen Kopfbereich', async () => {
-    getDraftByIdMock.mockResolvedValue(draft)
+  it('lädt den abgeglichenen Draft serverseitig und zeigt seinen Kopfbereich', async () => {
+    loadDraftMock.mockResolvedValue(draft)
 
     render(await DraftPage({ params: Promise.resolve({ id: 'draft-1' }) }))
 
-    expect(getDraftByIdMock).toHaveBeenCalledWith('draft-1')
+    expect(loadDraftMock).toHaveBeenCalledWith('draft-1')
     expect(screen.getByLabelText('Titel')).toHaveValue('Baumpflege im Süd-Tor-Beet')
     expect(screen.getByText('LinkedIn-Post')).toBeInTheDocument()
   })
 
   it('zeigt den Editor mit dem geladenen Dokument', async () => {
-    getDraftByIdMock.mockResolvedValue(draft)
+    loadDraftMock.mockResolvedValue(draft)
 
     render(await DraftPage({ params: Promise.resolve({ id: 'draft-1' }) }))
 
@@ -56,7 +56,7 @@ describe('Editor-Seite eines Drafts', () => {
   })
 
   it('meldet einen unbekannten Draft als nicht gefunden', async () => {
-    getDraftByIdMock.mockResolvedValue(null)
+    loadDraftMock.mockResolvedValue(null)
 
     await expect(DraftPage({ params: Promise.resolve({ id: 'gibtesnicht' }) })).rejects.toThrow(
       'NEXT_NOT_FOUND',

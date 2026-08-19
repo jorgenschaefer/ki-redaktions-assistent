@@ -10,7 +10,7 @@
  */
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model'
 import type { EditorState, Transaction } from '@tiptap/pm/state'
-import { blockKindOf } from './block-kind'
+import { targetableBlockKindAt } from './block-kind'
 import { committedText, committedTextProjection } from './committed-text'
 import { findSuggestionKind, type SuggestionKind } from './suggestion-kind'
 import type { BlockKind } from './suggestion-markup'
@@ -124,7 +124,7 @@ function suggestBlockTypeChange(
   markedPlace: DocumentRange,
 ): SuggestChangeOutcome {
   const $block = state.doc.resolve(quoted.from)
-  const from = $block.depth === 1 ? blockKindOf($block.parent) : null
+  const from = targetableBlockKindAt(state.doc, quoted.from)
   if (!from) return rejected('block-in-list-item')
 
   // Für dieses Attribut hat ein Block genau einen Platz. Eine zweite Anweisung überschriebe

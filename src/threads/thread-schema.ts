@@ -3,6 +3,7 @@
  * damit die Oberfläche die Typen ohne Zod mitziehen kann.
  */
 import { z } from 'zod'
+import { suggestionSchema } from '@/suggestions/suggestion-schema'
 
 export const messageAuthors = ['redakteur', 'ki'] as const
 
@@ -27,4 +28,5 @@ export const threadSchema = z.object({
   quotedText: z.string(),
   createdAt: z.coerce.date(),
   messages: z.array(messageSchema),
+  suggestions: z.array(suggestionSchema),
 })

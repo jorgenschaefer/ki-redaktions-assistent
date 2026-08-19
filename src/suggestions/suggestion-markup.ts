@@ -99,7 +99,9 @@ export const ThreadAnchor = Mark.create({
 })
 
 /** Die drei Blockarten, zwischen denen ein Vorschlag wechseln kann. */
-export type BlockKind = 'paragraph' | 'heading2' | 'heading3'
+export const blockKinds = ['paragraph', 'heading2', 'heading3'] as const
+
+export type BlockKind = (typeof blockKinds)[number]
 
 /**
  * Ein Blockart-Vorschlag steht in **einem** Attribut: entweder ein Block trägt einen

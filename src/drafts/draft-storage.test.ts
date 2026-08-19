@@ -5,6 +5,7 @@ import type { NewDraft, RenameDraft } from './draft'
 import type { SaveDraft } from './save-draft'
 import { createEmptyDocument } from '@/editor/document'
 import type { Thread } from '@/threads/thread'
+import type { Suggestion } from '@/suggestions/suggestion'
 import {
   createDraftRecord,
   deleteDraftRecord,
@@ -44,11 +45,21 @@ const markedDocument = {
   ],
 }
 
+/** Eine noch offene Vorschlagszeile zu den Marken im Dokument oben. */
+const suggestion: Suggestion = {
+  id: 's2',
+  reason: '„Busch“ ist geläufiger.',
+  status: 'pending',
+  createdAt: new Date('2026-08-19T10:05:00Z'),
+  decision: null,
+}
+
 /** Ein Thread, wie ihn der Browser nach dem Kommentieren einer Textstelle mitschickt. */
 const thread: Thread = {
   id: 't1',
   quotedText: 'Süd-Tor-Beet',
   createdAt: new Date('2026-08-19T10:00:00Z'),
+  suggestions: [],
   messages: [
     {
       id: 'm1',
@@ -121,6 +132,23 @@ describe('Draft-Datenzugriff', () => {
     await expect(getDraftById('formlos')).rejects.toThrow()
     await expect(getDraftById('zahlart')).rejects.toThrow()
     await expect(getDraftById('inhaltlos')).rejects.toThrow()
+  })
+
+  /** Auch der Protokollschnappschuss ist eine Spalte, die von Hand beschrieben sein kann. */
+  it('meldet einen beschädigten Protokollschnappschuss in der Zeile laut', async () => {
+    const created = await createExistingDraftWith(thread)
+    await prisma.suggestion.create({
+      data: {
+        id: 's4',
+        threadId: thread.id,
+        reason: 'Genauer.',
+        status: 'accepted',
+        decision: '{"kind":"replace"}',
+        createdAt: new Date('2026-08-19T10:05:00Z'),
+      },
+    })
+
+    await expect(getDraftById(created.id)).rejects.toThrow()
   })
 
   it('meldet ein unbekanntes Zielformat in der Zeile laut', async () => {
@@ -316,6 +344,88 @@ describe('Dokument eines Drafts speichern', () => {
   })
 
   /** Antworten hängen chronologisch hinten an. */
+  it('schreibt die Vorschläge eines Threads mit', async () => {
+    const created = await createDraftRecord(
+      { title: 'Baumpflege', targetFormat: 'linkedin-post' },
+      emptyDocument,
+    )
+    const withSuggestion = { ...thread, suggestions: [suggestion] }
+
+    await saveDraftRecord({ id: created.id, doc: markedDocument, threads: [withSuggestion] })
+
+    expect((await getDraftById(created.id))?.threads).toEqual([withSuggestion])
+  })
+
+  /**
+   * Anders als eine Nachricht wird eine Vorschlagszeile **einmal** fortgeschrieben: beim
+   * Entscheiden. Ohne diese Fortschreibung überstünde keine Entscheidung einen Reload.
+   */
+  it('schreibt den Statuswechsel eines entschiedenen Vorschlags fort', async () => {
+    const created = await createExistingDraftWith({ ...thread, suggestions: [suggestion] })
+    const accepted: Suggestion = {
+      ...suggestion,
+      status: 'accepted',
+      decision: { kind: 'replace', deletedText: 'Baum', insertedText: 'Busch' },
+    }
+
+    await saveDraftRecord({
+      id: created.id,
+      doc: emptyDocument,
+      threads: [{ ...thread, suggestions: [accepted] }],
+    })
+
+    expect((await getDraftById(created.id))?.threads[0].suggestions).toEqual([accepted])
+  })
+
+  it('schreibt bei einem Fehler in einer Vorschlagszeile nichts', async () => {
+    const created = await createExistingDraftWith(thread)
+    const unwritable = { ...suggestion, id: 's3', createdAt: new Date('kaputt') }
+
+    await expect(
+      saveDraftRecord({
+        id: created.id,
+        doc: emptyDocument,
+        threads: [{ ...thread, suggestions: [suggestion, unwritable] }],
+      }),
+    ).rejects.toThrow()
+
+    const reloaded = await getDraftById(created.id)
+    expect(reloaded?.doc).toEqual(markedDocument)
+    expect(reloaded?.threads).toEqual([thread])
+  })
+
+  /**
+   * Die Vorschlagszeile ist die einzige, die fortgeschrieben wird — und damit die einzige, die
+   * eine fremde Nutzlast greifen könnte. Die Zugehörigkeit steht deshalb im `where`.
+   */
+  it('greift keinen Vorschlag, der an einem fremden Thread hängt', async () => {
+    const foreign = await createExistingDraftWith({ ...thread, suggestions: [suggestion] })
+    const own = await createDraftRecord(
+      { title: 'Anderer Draft', targetFormat: 'linkedin-post' },
+      emptyDocument,
+    )
+    const ownThread = { ...thread, id: 't2', messages: [], suggestions: [] }
+    await saveDraftRecord({ id: own.id, doc: emptyDocument, threads: [ownThread] })
+
+    await expect(
+      saveDraftRecord({
+        id: own.id,
+        doc: emptyDocument,
+        threads: [{ ...ownThread, suggestions: [{ ...suggestion, status: 'accepted' }] }],
+      }),
+    ).rejects.toThrow()
+
+    expect((await getDraftById(foreign.id))?.threads[0].suggestions).toEqual([suggestion])
+  })
+
+  it('löscht eine Vorschlagszeile, die nicht mehr mitkommt', async () => {
+    const created = await createExistingDraftWith({ ...thread, suggestions: [suggestion] })
+
+    await saveDraftRecord({ id: created.id, doc: emptyDocument, threads: [thread] })
+
+    expect((await getDraftById(created.id))?.threads[0].suggestions).toEqual([])
+  })
+
   it('hängt eine neue Nachricht an den Verlauf an', async () => {
     const created = await createExistingDraftWith(thread)
     const reply = {
@@ -434,6 +544,7 @@ describe('Draft löschen', () => {
     expect(await getDraftById(created.id)).toBeNull()
     expect(await prisma.thread.count()).toBe(0)
     expect(await prisma.message.count()).toBe(0)
+    expect(await prisma.suggestion.count()).toBe(0)
   })
 
   it('lässt die anderen Drafts stehen', async () => {

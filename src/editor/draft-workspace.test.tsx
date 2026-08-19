@@ -30,6 +30,7 @@ const draftWithThread: Draft = {
       id: 't1',
       quotedText: 'Süd-Tor-Beet',
       createdAt: new Date('2026-08-19T10:00:00Z'),
+      suggestions: [],
       messages: [
         {
           id: 'm1',

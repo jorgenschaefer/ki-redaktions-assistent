@@ -8,6 +8,7 @@ function thread(id: string, body: string): Thread {
     id,
     quotedText: `Wortlaut ${id}`,
     createdAt: new Date('2026-08-19T10:00:00Z'),
+    suggestions: [],
     messages: [
       { id: `${id}-m1`, author: 'redakteur', body, createdAt: new Date('2026-08-19T10:00:00Z') },
     ],
