@@ -140,9 +140,17 @@ richtig und stellt unter der Abgabefrist das bewertete Merkmal hinten an.
 - **C-14** Das Repository shall keinen API-Schlüssel, kein Geheimnis und kein
   privates Token enthalten. _Verifiziert durch `git grep` auf die Schlüsselform
   vor der Abgabe und dadurch, dass `.env.local` nicht versioniert ist._
-- **C-15** `npm install`, `npx prisma migrate dev`, `npm run dev` shall auf einem
-  frischen Clone ohne Docker und ohne Umgebungsvariablen laufen. _Verifiziert
-  durch eine dokumentierte Clean-Clone-Prüfung vor der Abgabe._
+- **C-15** Auf einem frischen Clone shall ohne Docker und ohne Umgebungsvariable
+  gelten: `npm install` erzeugt den Prisma-Client, `npx prisma migrate dev` legt
+  die Datenbank an, `npx prisma db seed` spielt die Demo-Inhalte ein, `npm run dev`
+  startet. Die `README.md` shall genau diese Befehle nennen. _Verifiziert durch
+  eine dokumentierte Clean-Clone-Prüfung vor der Abgabe._ _Why: an diesem
+  Arbeitsbaum nachgemessen. `/src/generated` ist nicht versioniert, es gibt keinen
+  `postinstall`, und `@prisma/client` 7 bringt keinen mehr mit — ohne einen Haken
+  am `npm install` findet `npm run dev` den Client nicht. Und `prisma migrate dev`
+  führt in Prisma 7 **keinen** Seed mehr aus; der Seed-Läufer hängt allein an
+  `prisma db seed`. Die frühere Fassung dieser Zusage nannte drei Befehle, die
+  zusammen nachweislich nicht zu einer lauffähigen Anwendung führen._
 - **C-16** Das Layout shall ab 1024 px Breite funktionieren. _Verifiziert durch
   Sichtprüfung bei 1024 px._
 - **C-17** Die `README.md` shall zur Abgabe enthalten: Setup ohne Docker und ohne
