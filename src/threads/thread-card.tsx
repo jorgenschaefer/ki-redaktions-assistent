@@ -1,6 +1,6 @@
 'use client'
 
-import type { FormEvent } from 'react'
+import type { FormEvent, MouseEvent } from 'react'
 import { Button } from '@/ui/button'
 import { HintBar } from '@/ui/hint-bar'
 import { messageFieldStyles } from './message-field-styles'
@@ -45,15 +45,35 @@ export function ThreadCard({
   onAskAi,
   onDecide,
 }: ThreadCardProps) {
-  function replyFromForm(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    const form = event.currentTarget
+  /** Der eine Weg, auf dem Geschriebenes die Karte verlässt — von „Antworten“ wie von „KI fragen“. */
+  function reply(form: HTMLFormElement) {
     const body = new FormData(form).get('body')
 
     if (typeof body !== 'string' || !body.trim()) return
 
     onReply(thread.id, body.trim())
     form.reset()
+  }
+
+  function replyFromForm(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    reply(event.currentTarget)
+  }
+
+  /**
+   * „KI fragen“ ist die zweite Hälfte derselben Handlung: was im Feld steht, geht zuerst in
+   * den Verlauf. Sonst fragte der Redakteur mit einem Satz, den das Modell nie zu sehen
+   * bekommt — der Kontext entsteht auf dem Server aus dem gespeicherten Thread —, und der
+   * Satz stünde nach der Antwort noch immer ungesendet im Feld. Ein leeres Feld heißt
+   * schlicht: nur fragen.
+   */
+  function askAiFromForm(event: MouseEvent<HTMLButtonElement>) {
+    // Die Zuordnung von Schaltfläche zu Formular ist die des Browsers; eine zweite
+    // Buchführung daneben wiche von ihr nur ab.
+    const form = event.currentTarget.form
+    if (form) reply(form)
+
+    onAskAi(thread.id)
   }
 
   return (
@@ -119,7 +139,7 @@ export function ThreadCard({
               <Button
                 variant="primary"
                 disabled={!canAskAi(askAiState)}
-                onClick={() => onAskAi(thread.id)}
+                onClick={askAiFromForm}
               >
                 KI fragen
               </Button>

@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Draft } from '@/drafts/draft'
 import { askAiInThreadAction } from '@/ai/ai-actions'
 import { renameDraftAction, saveDraftAction } from '@/drafts/draft-actions'
+import type { Thread } from '@/threads/thread'
 import { DraftWorkspace } from './draft-workspace'
 
 vi.mock('@/drafts/draft-actions', () => ({
@@ -61,6 +62,13 @@ const draftWithThread: Draft = {
       ],
     },
   ],
+}
+
+/** Die Threads jedes Schreibvorgangs — die Attrappe der Server Action kennt ihre Gestalt nicht. */
+function writtenThreads(): Thread[][] {
+  return vi
+    .mocked(saveDraftAction)
+    .mock.calls.map(([payload]) => (payload as { threads: Thread[] }).threads)
 }
 
 beforeEach(() => {
@@ -188,6 +196,30 @@ describe('Die KI in einem Thread fragen', () => {
     const text = screen.getByLabelText('Dokument')
     expect(text.querySelector('del')).toHaveTextContent('Süd-Tor-B')
     expect(text.querySelector('ins')).toHaveTextContent('Frühlingsb')
+  })
+
+  /**
+   * Der Satz in der Antwortzeile ist die Frage. Er muss beim Server liegen, bevor gefragt
+   * wird — dort entsteht der Kontext aus dem gespeicherten Thread, und ohne ihn fragte der
+   * Redakteur mit einem Verlauf, in dem seine eigene Zeile fehlt.
+   */
+  it('schickt den Text der Antwortzeile vor dem Aufruf hinaus', async () => {
+    vi.mocked(askAiInThreadAction).mockResolvedValue({ ok: false })
+    render(<DraftWorkspace draft={anchoredDraft} aiConfigured />)
+    const card = screen.getByRole('article', { name: 'Süd-Tor-Beet' })
+
+    await userEvent.type(within(card).getByLabelText('Antwort'), 'Mach das kürzer.')
+    await userEvent.click(within(card).getByRole('button', { name: 'KI fragen' }))
+
+    expect(within(card).getByText('Mach das kürzer.')).toBeInTheDocument()
+
+    const written = writtenThreads().findIndex((threads) =>
+      threads[0].messages.some((message) => message.body === 'Mach das kürzer.'),
+    )
+    expect(written).toBeGreaterThanOrEqual(0)
+    expect(vi.mocked(saveDraftAction).mock.invocationCallOrder[written]).toBeLessThan(
+      vi.mocked(askAiInThreadAction).mock.invocationCallOrder[0],
+    )
   })
 
   /** Ein Fehlschlag lässt Karte und Text, wie sie waren, und sagt es an der Karte. */

@@ -23,20 +23,21 @@ const thread: ThreadOnCard = {
 }
 
 function renderCard(askAiState: AskAiState = 'ready', card: ThreadOnCard = thread) {
+  const onReply = vi.fn()
   const onAskAi = vi.fn()
   const onDecide = vi.fn()
   render(
     <ThreadCard
       thread={card}
       askAiState={askAiState}
-      onReply={vi.fn()}
+      onReply={onReply}
       onDelete={vi.fn()}
       onAskAi={onAskAi}
       onDecide={onDecide}
     />,
   )
 
-  return { onAskAi, onDecide }
+  return { onReply, onAskAi, onDecide }
 }
 
 const open: SuggestionOnCard = {
@@ -49,10 +50,40 @@ const open: SuggestionOnCard = {
 describe('„KI fragen“ an der Karte', () => {
   /** Ein Thread ohne KI-Antwort bietet sie als sichtbar nächste Handlung an. */
   it('steht als Schaltfläche bereit', async () => {
-    const { onAskAi } = renderCard()
+    const { onReply, onAskAi } = renderCard()
 
     await userEvent.click(screen.getByRole('button', { name: 'KI fragen' }))
 
+    expect(onAskAi).toHaveBeenCalledWith('t1')
+    // Ein leeres Feld heißt schlicht: nur fragen.
+    expect(onReply).not.toHaveBeenCalled()
+  })
+
+  /**
+   * Was im Feld steht, ist die Frage an die KI. Es muss vor dem Aufruf im Verlauf stehen —
+   * sonst fragte der Redakteur mit einem Satz, den das Modell nie zu sehen bekommt, und der
+   * Satz stünde nach der Antwort noch immer ungesendet im Feld.
+   */
+  it('schickt zuerst den Text des Feldes als Antwort und fragt dann', async () => {
+    const { onReply, onAskAi } = renderCard()
+
+    await userEvent.type(screen.getByLabelText('Antwort'), 'Mach das kürzer.')
+    await userEvent.click(screen.getByRole('button', { name: 'KI fragen' }))
+
+    expect(onReply).toHaveBeenCalledWith('t1', 'Mach das kürzer.')
+    expect(onAskAi).toHaveBeenCalledWith('t1')
+    expect(onReply.mock.invocationCallOrder[0]).toBeLessThan(onAskAi.mock.invocationCallOrder[0])
+    expect(screen.getByLabelText('Antwort')).toHaveValue('')
+  })
+
+  /** Leerraum ist kein geschriebenes Wort und wird nicht als Antwort abgelegt. */
+  it('hält Leerraum allein für nichts Geschriebenes', async () => {
+    const { onReply, onAskAi } = renderCard()
+
+    await userEvent.type(screen.getByLabelText('Antwort'), '   ')
+    await userEvent.click(screen.getByRole('button', { name: 'KI fragen' }))
+
+    expect(onReply).not.toHaveBeenCalled()
     expect(onAskAi).toHaveBeenCalledWith('t1')
   })
 
