@@ -126,9 +126,14 @@ function nextFocusTarget(
 
   const entries = [...(card?.querySelectorAll<HTMLElement>('[data-suggestion]') ?? [])]
   const at = entries.findIndex((entry) => entry.dataset.suggestion === decided.suggestionId)
-  const openBehind = entries
-    .slice(at + 1)
-    .find((entry) => at >= 0 && entry.dataset.open !== undefined)
+
+  // Steht der entschiedene Eintrag nicht mehr da, gibt es kein „dahinter" — der Sprung geht
+  // dann gleich zur nächsten Karte. Die Frage gehört vor die Suche und nicht in sie hinein:
+  // in ihr läse sie sich, als hinge sie am einzelnen Eintrag.
+  const openBehind =
+    at < 0
+      ? undefined
+      : entries.slice(at + 1).find((entry) => entry.dataset.open !== undefined)
   if (openBehind) return openBehind
 
   const nextCard = card ? cards[cards.indexOf(card) + 1] : undefined

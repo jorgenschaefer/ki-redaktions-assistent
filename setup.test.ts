@@ -41,7 +41,7 @@ describe('Die Notizen zur Nutzung agentischer Werkzeuge', () => {
 })
 
 /**
- * Der Schlüssel steht in `.env.local`, und die Datei ist nicht versioniert. Geprüft wird
+ * Der Schlüssel steht in einer `.env`-Datei, und die sind nicht versioniert. Geprüft wird
  * trotzdem der Inhalt: eine ausgeschriebene Zeichenkette in einer Quelldatei fiele sonst
  * niemandem auf, bis sie öffentlich steht.
  */
@@ -64,9 +64,17 @@ describe('Keine Geheimnisse im Repository', () => {
     expect(withKeyShape).toEqual([])
   })
 
-  it('hält die Datei mit dem Schlüssel aus der Versionierung heraus', async () => {
-    await expect(git(['check-ignore', '.env.local'])).resolves.toContain('.env.local')
-  })
+  /**
+   * Next lädt `.env` **und** `.env.local`; die README nennt die zweite, das Repository führt
+   * die erste. Ein Wächter, der nur einen der beiden Namen deckte, ließe den anderen offen —
+   * und es ist der Zufall der Gewohnheit, welcher davon den Schlüssel trägt.
+   */
+  it.each(['.env', '.env.local', '.env.development.local', '.env.production.local'])(
+    'hält „%s" aus der Versionierung heraus',
+    async (name) => {
+      await expect(git(['check-ignore', name])).resolves.toContain(name)
+    },
+  )
 })
 
 async function git(argv: string[]): Promise<string> {

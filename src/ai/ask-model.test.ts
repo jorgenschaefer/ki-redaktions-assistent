@@ -38,8 +38,9 @@ describe('Der Modellaufruf', () => {
 
   /**
    * Der Vorschlagsweg ist eine Rückfrage im Gespräch, keine Recherche: der Redakteur wartet
-   * am Bildschirm, während die Karte steht. Mit dem vorgegebenen Aufwand von `gpt-5` dauert
-   * derselbe Aufruf gemessene 45 Sekunden statt 3,5 — bei gleich vielen Anweisungen.
+   * am Bildschirm, während die Karte steht. Was das an Wartezeit ausmacht, steht gemessen bei
+   * `aiReasoningOptions` — hier stünde die Zahl ein zweites Mal und wiche bei der nächsten
+   * Messung von ihr ab.
    */
   it('fragt mit dem kleinsten Denkaufwand', async () => {
     const model = modelAnswering(usableAnswer)

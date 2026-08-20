@@ -100,7 +100,15 @@ export async function saveDraftRecord(save: SaveDraft): Promise<void> {
       for (const message of thread.messages) {
         await transaction.message.upsert({
           where: { id: message.id, threadId: thread.id },
-          create: { ...message, threadId: thread.id },
+          // Benannt wie beim Umbenennen, aus demselben Grund: ein Streuoperator ließe die
+          // Nutzlast mehr setzen, als hier gemeint ist.
+          create: {
+            id: message.id,
+            threadId: thread.id,
+            author: message.author,
+            body: message.body,
+            createdAt: message.createdAt,
+          },
           update: {},
         })
       }

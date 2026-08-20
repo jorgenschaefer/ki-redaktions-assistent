@@ -16,6 +16,7 @@ import { suggestionMarkupGuardKey } from '@/suggestions/suggestion-markup-guard'
 import type { Editor } from '@tiptap/react'
 import type { EditorView } from '@tiptap/pm/view'
 import { editorExtensions, editorSchema } from './extensions'
+import { withoutPrototype } from './test-documents'
 import { useDraft } from './use-draft'
 
 vi.mock('@/drafts/draft-actions', () => ({ saveDraftAction: vi.fn() }))
@@ -1144,17 +1145,3 @@ describe('Einen Vorschlag an der Karte entscheiden', () => {
     expect(saveDraftActionMock).not.toHaveBeenCalled()
   })
 })
-
-/** Die Pfade zu allen Objekten, die keinen gewöhnlichen Prototyp haben. */
-function withoutPrototype(value: unknown, path = 'doc'): string[] {
-  if (typeof value !== 'object' || value === null) return []
-  if (Array.isArray(value)) {
-    return value.flatMap((item, index) => withoutPrototype(item, `${path}[${index}]`))
-  }
-
-  const here = Object.getPrototypeOf(value) === Object.prototype ? [] : [path]
-
-  return here.concat(
-    Object.entries(value).flatMap(([key, item]) => withoutPrototype(item, `${path}.${key}`)),
-  )
-}
