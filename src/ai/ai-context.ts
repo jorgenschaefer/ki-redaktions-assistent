@@ -8,6 +8,7 @@
  * Zeichen, die im Text so nie standen.
  */
 import { targetFormatLabels, type TargetFormat } from '@/drafts/draft'
+import { blockKinds } from '@/suggestions/block-kind'
 import type { MessageAuthor } from '@/threads/thread'
 
 /** Ein Gespräch, wie das Modell es liest: sein verankerter Wortlaut und sein Verlauf. */
@@ -45,7 +46,10 @@ export const aiInstructions = [
   '- Zwei Anweisungen derselben Antwort dürfen sich nicht überschneiden.',
   '- `{ "type": "text" }` ersetzt `quote` durch `replacement`; ein leeres `replacement` löscht.',
   '- `{ "type": "block" }` ändert die Blockart des Absatzes, der `quote` enthält, und lässt',
-  '  seinen Text unberührt. Mögliche Werte: `paragraph`, `heading2`, `heading3`.',
+  // Dieselbe Aufstellung, gegen die die Antwort geprüft wird. Ausgeschrieben wiche der
+  // Regeltext still von ihr ab, sobald eine Art dazukäme: das Schema nähme die neue an, das
+  // Modell erführe nie von ihr, und nichts fiele auf.
+  `  seinen Text unberührt. Mögliche Werte: ${blockKinds.map((kind) => `\`${kind}\``).join(', ')}.`,
   '- `reason` ist ein kurzer deutscher Satz, der die Änderung begründet.',
   '',
   'Fällt dir nichts auf, antworte mit einer leeren Liste von Anweisungen und sage es in `reply`.',

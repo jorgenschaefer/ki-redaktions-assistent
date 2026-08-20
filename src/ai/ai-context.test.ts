@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { aiPrompt, type AiContext } from './ai-context'
+import { blockKinds } from '@/suggestions/block-kind'
+import { aiInstructions, aiPrompt, type AiContext } from './ai-context'
 
 const context: AiContext = {
   targetFormat: 'linkedin-post',
@@ -37,5 +38,18 @@ describe('Der Kontext des Modellaufrufs', () => {
 
   it('kommt ohne weitere Threads aus', () => {
     expect(aiPrompt({ ...context, otherThreads: [] })).toContain('Klingt zu technisch.')
+  })
+})
+
+describe('Die Regeln für das Modell', () => {
+  /**
+   * Der Regeltext und die Prüfung der Antwort müssen dieselben Blockarten meinen. Stünden sie
+   * ausgeschrieben da, nähme das Schema eine neue Art an, das Modell erführe nie von ihr, und
+   * nichts fiele auf — der Vorschlag käme schlicht nie.
+   */
+  it('nennt genau die Blockarten, die das Schema annimmt', () => {
+    for (const kind of blockKinds) {
+      expect(aiInstructions).toContain(`\`${kind}\``)
+    }
   })
 })
