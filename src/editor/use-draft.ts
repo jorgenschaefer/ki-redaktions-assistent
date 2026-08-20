@@ -16,6 +16,7 @@ import {
 import { suggestionBreakGuardKey } from '@/suggestions/suggestion-break-guard'
 import { suggestionsOnCard } from '@/suggestions/suggestion-on-card'
 import type { Draft, DraftSaveState } from '@/drafts/draft'
+import { createSaveDraftSchedule, type SaveDraftSchedule } from '@/drafts/save-draft-schedule'
 import { anchorThread } from '@/threads/anchor-thread'
 import { deleteThread as deleteThreadFromDocument } from '@/threads/delete-thread'
 import { findMarkedPlaces, threadsInDocumentOrder } from '@/threads/marked-place'
@@ -30,8 +31,10 @@ import { editorExtensions } from './extensions'
  * Dasselbe Schema und dieselben Plugins wie der browserlose Zustand, gegen den die Mechanik
  * geprüft wird — deshalb die geteilte Extension-Liste und keine zweite daneben.
  *
- * Geschrieben wird an festen Auslösern: beim Verlassen des Textfelds und bevor die Seite aus
- * dem Blick gerät. Entprelltes Schreiben während des Tippens ist ausdrücklich zurückgestellt.
+ * Geschrieben wird entprellt, während getippt wird, und sofort bei jedem einzelnen Akt: beim
+ * Verlassen des Textfelds, bei jeder Änderung an den Threads, vor einem KI-Aufruf und auf
+ * jedem Weg aus der Seite. Wann genau, entscheidet `save-draft-schedule`; hier steht nur, was
+ * als Anlass zählt.
  */
 export function useDraft(
   draft: Draft,
@@ -68,19 +71,6 @@ export function useDraft(
    */
   const currentThreads = useRef(threads)
 
-  /**
-   * Ob etwas aussteht, steht als Verweis und nicht als Zustand da: die Auslöser laufen aus
-   * Ereignissen heraus und nach einem `await` — sie müssen den Stand von *dann* sehen, nicht
-   * den, der beim Anmelden des Ereignisses eingefroren wurde.
-   */
-  const unsavedChanges = useRef(false)
-
-  /**
-   * Speichervorgänge laufen nacheinander. Gleichzeitig entschieden die Antwortzeiten, welches
-   * Dokument zuletzt in der Spalte steht.
-   */
-  const lastWrite = useRef<Promise<void>>(Promise.resolve())
-
   const editor = useEditor({
     extensions: editorExtensions,
     // Der Anfangszustand, kein mitgeführter Wert: der Editor führt das Dokument ab hier
@@ -100,10 +90,8 @@ export function useDraft(
       },
     },
 
-    onUpdate: () => {
-      unsavedChanges.current = true
-      setSaveState('unsaved')
-    },
+    // Tippen ist ein Strom und wird entprellt; den Zeitpunkt kennt allein der Zeitplan.
+    onUpdate: () => schedule.noteChange(),
 
     onBlur: () => void saveDraft(),
 
@@ -125,61 +113,62 @@ export function useDraft(
   const doc = changedDoc ?? editor?.state.doc ?? null
 
   /**
+   * Der Schreibweg von *jetzt*. Der Zeitplan entsteht einmal und lebt länger als jedes
+   * einzelne Rendern; ohne diesen Verweis schriebe sein Zeitgeber den Editor von damals.
+   */
+  const writeDraft = useRef(async (): Promise<boolean> => true)
+
+  writeDraft.current = async () => {
+    if (!editor) return true
+
+    const result = await saveDraftAction({
+      id: draft.id,
+      doc: transferableDocument(editor.getJSON()),
+      threads: currentThreads.current,
+    }).catch(() => null)
+
+    return Boolean(result?.ok)
+  }
+
+  const scheduled = useRef<SaveDraftSchedule | null>(null)
+  const schedule = (scheduled.current ??= createSaveDraftSchedule({
+    write: () => writeDraft.current(),
+    report: setSaveState,
+  }))
+
+  /**
    * Ob geschrieben wurde, kommt zurück: der KI-Aufruf hängt daran. Er darf nicht losgehen,
    * solange der Server einen anderen Stand vor sich hat als der Redakteur — er baute seinen
    * Kontext sonst aus einem Dokument, das es so nicht mehr gibt.
    */
-  const saveDraft = useCallback(async (): Promise<boolean> => {
-    let written = true
-
-    async function writeDraft() {
-      if (!editor || !unsavedChanges.current) return
-
-      const documentJson = transferableDocument(editor.getJSON())
-      unsavedChanges.current = false
-
-      const result = await saveDraftAction({
-        id: draft.id,
-        doc: documentJson,
-        threads: currentThreads.current,
-      }).catch(() => null)
-
-      if (!result?.ok) {
-        unsavedChanges.current = true
-        setSaveState('failed')
-        written = false
-
-        return
-      }
-
-      // Wer während des Schreibens weitergetippt hat, steht schon wieder ungespeichert da.
-      if (!unsavedChanges.current) setSaveState('saved')
-    }
-
-    lastWrite.current = lastWrite.current.then(writeDraft)
-    await lastWrite.current
-
-    return written
-  }, [draft.id, editor])
+  const saveDraft = useCallback(() => schedule.flush(), [schedule])
 
   /**
-   * Die zweite Hälfte der Auslöser: das Textfeld verliert den Fokus nicht, wenn der Tab
-   * wechselt oder das Fenster zugeht.
+   * Die Wege aus der Seite, auf denen das Textfeld den Fokus nicht verliert — und der Weg
+   * zurück ins Netz, auf dem ein liegengebliebener Stand sofort hinausgehört.
    */
   useEffect(() => {
-    const saveBeforeLeaving = () => void saveDraft()
+    const saveNow = () => void schedule.flush()
     const saveWhenHidden = () => {
-      if (document.visibilityState === 'hidden') saveBeforeLeaving()
+      if (document.visibilityState === 'hidden') saveNow()
     }
 
     document.addEventListener('visibilitychange', saveWhenHidden)
-    window.addEventListener('beforeunload', saveBeforeLeaving)
+    window.addEventListener('beforeunload', saveNow)
+    window.addEventListener('online', saveNow)
 
     return () => {
       document.removeEventListener('visibilitychange', saveWhenHidden)
-      window.removeEventListener('beforeunload', saveBeforeLeaving)
+      window.removeEventListener('beforeunload', saveNow)
+      window.removeEventListener('online', saveNow)
+
+      // Der eine Weg, den kein Ereignis meldet: eine Navigation im Router nimmt den
+      // Arbeitsbereich aus dem Baum, ohne dass die Seite entladen wird und ohne dass das
+      // Textfeld den Fokus verliert. Ohne diesen Abruf wäre der letzte Satz fort.
+      void schedule.flush()
+      schedule.stop()
     }
-  }, [saveDraft])
+  }, [schedule])
 
   /**
    * Der eine Weg, auf dem sich die Threads ändern — und der den neuen Stand gleich schreibt.
@@ -191,12 +180,12 @@ export function useDraft(
     (change: (current: Thread[]) => Thread[]) => {
       currentThreads.current = change(currentThreads.current)
       setThreads(currentThreads.current)
-      unsavedChanges.current = true
-      setSaveState('unsaved')
 
+      // Eine Karte ist ein einzelner Akt und kein Strom: sie wird nicht entprellt.
+      schedule.noteChange()
       void saveDraft()
     },
-    [saveDraft],
+    [saveDraft, schedule],
   )
 
   /**

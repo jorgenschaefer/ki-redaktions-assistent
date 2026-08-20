@@ -31,7 +31,10 @@ export type SaveDraftSchedule = {
   noteChange: () => void
   /** Jetzt schreiben. Gibt zurück, ob der Stand draußen ist — nichts zu tun zählt als ja. */
   flush: () => Promise<boolean>
-  /** Kein Zeitgeber feuert mehr. */
+  /**
+   * Es steht nichts mehr an: wartende Zeitgeber fallen, und ein noch laufender Vorgang
+   * schiebt nichts mehr nach. Eine spätere Änderung nimmt der Zeitplan wieder an.
+   */
   stop: () => void
 }
 
@@ -43,8 +46,15 @@ export function createSaveDraftSchedule({
   report: (state: DraftSaveState) => void
 }): SaveDraftSchedule {
   let pending = false
-  let stopped = false
   let attempt = 0
+
+  /**
+   * Zählt jedes `stop` mit. Ein Schreibvorgang, der noch aus der Zeit davor läuft, erkennt
+   * daran, dass er nichts mehr nachschieben darf — der Arbeitsbereich, für den er lief, ist
+   * fort. Ein Zähler und kein Schalter, weil React im Entwicklungsmodus jeden Effekt einmal
+   * aufräumt und neu aufsetzt: ein Schalter bliebe danach für immer umgelegt.
+   */
+  let era = 0
 
   let idleTimer: ReturnType<typeof setTimeout> | null = null
   let ceilingTimer: ReturnType<typeof setTimeout> | null = null
@@ -57,8 +67,6 @@ export function createSaveDraftSchedule({
   let lastWrite: Promise<void> = Promise.resolve()
 
   function noteChange(): void {
-    if (stopped) return
-
     pending = true
     report('unsaved')
 
@@ -80,7 +88,7 @@ export function createSaveDraftSchedule({
   }
 
   function stop(): void {
-    stopped = true
+    era += 1
     clearTimers()
   }
 
@@ -92,9 +100,10 @@ export function createSaveDraftSchedule({
 
   async function writeDraft(): Promise<boolean> {
     let written = true
+    const startedIn = era
 
     async function attemptWrite() {
-      if (stopped || !pending) return
+      if (!pending) return
 
       // Vor dem `await` beansprucht: wer währenddessen tippt, macht wieder schmutzig, und
       // „Gespeichert" unten unterbleibt dann zu Recht.
@@ -110,7 +119,8 @@ export function createSaveDraftSchedule({
       pending = true
       written = false
       report('failed')
-      scheduleRetry()
+
+      if (era === startedIn) scheduleRetry()
     }
 
     lastWrite = lastWrite.then(attemptWrite)
@@ -120,8 +130,6 @@ export function createSaveDraftSchedule({
   }
 
   function scheduleRetry(): void {
-    if (stopped) return
-
     const waiting = saveDraftRetryMs[Math.min(attempt, saveDraftRetryMs.length - 1)]
     attempt += 1
 

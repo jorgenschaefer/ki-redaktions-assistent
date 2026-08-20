@@ -251,7 +251,7 @@ describe('Ein gescheiterter Schreibvorgang', () => {
 })
 
 describe('Ein angehaltener Zeitplan', () => {
-  it('schreibt nichts mehr, wenn seine Zeitgeber ablaufen', async () => {
+  it('lässt einen wartenden Zeitgeber fallen', async () => {
     const stub = writeStub()
     const { schedule } = scheduleWith(stub.write)
 
@@ -282,15 +282,20 @@ describe('Ein angehaltener Zeitplan', () => {
     expect(stub.calls).toBe(1)
   })
 
-  it('nimmt nach dem Anhalten keine Änderung mehr an', async () => {
+  /**
+   * Anhalten heißt „es steht nichts mehr an", nicht „nie wieder". React räumt im
+   * Entwicklungsmodus jeden Effekt einmal auf und setzt ihn neu auf; ein Zeitplan, den das
+   * endgültig stilllegte, hätte dort ab dem ersten Rendern nichts mehr geschrieben.
+   */
+  it('nimmt eine spätere Änderung wieder an', async () => {
     const stub = writeStub()
     const { schedule } = scheduleWith(stub.write)
 
     schedule.stop()
     schedule.noteChange()
-    await vi.advanceTimersByTimeAsync(saveDraftCeilingMs)
+    await vi.advanceTimersByTimeAsync(saveDraftIdleMs)
 
-    expect(stub.calls).toBe(0)
+    expect(stub.calls).toBe(1)
   })
 
   it('lässt auch keinen wartenden Wiederholversuch mehr los', async () => {

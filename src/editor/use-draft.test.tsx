@@ -6,6 +6,7 @@ import type { Draft } from '@/drafts/draft'
 import { askAiInThreadAction } from '@/ai/ai-actions'
 import { applyAiAnswer } from '@/ai/apply-ai-answer'
 import { saveDraftAction } from '@/drafts/draft-actions'
+import { saveDraftCeilingMs, saveDraftIdleMs } from '@/drafts/save-draft-schedule'
 import { findMarkupRanges } from '@/suggestions/suggestion-range'
 import type { Thread } from '@/threads/thread'
 import { breakRejectedHint, suggestionBreakGuardKey } from '@/suggestions/suggestion-break-guard'
@@ -424,6 +425,102 @@ describe('Stand des Drafts schreiben', () => {
 
     expect(saveDraftActionMock).toHaveBeenCalledTimes(2)
     expect(result.current.saveState).toBe('saved')
+  })
+})
+
+describe('Schreiben, ohne dass der Redakteur etwas verlässt', () => {
+  /**
+   * Nur die Zeitgeber. Die Vorgabe fälscht auch `queueMicrotask`, und daran hängt der
+   * Umbruchschutz des Editors.
+   */
+  beforeEach(() => vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] }))
+  afterEach(() => vi.useRealTimers())
+
+  async function idle(elapsed: number) {
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(elapsed)
+    })
+  }
+
+  it('schreibt den Stand, sobald eine Weile nichts mehr getippt wurde', async () => {
+    const { result } = renderDraft()
+    typeInto(result.current.editor!)
+
+    await idle(saveDraftIdleMs - 1)
+    expect(saveDraftActionMock).not.toHaveBeenCalled()
+
+    await idle(1)
+
+    expect(saveDraftActionMock).toHaveBeenCalledTimes(1)
+    expect(result.current.saveState).toBe('saved')
+  })
+
+  /** Der Sinn der Entprellung: ein Wort kostet keine Runde zum Server. */
+  it('macht aus vielen Anschlägen kurz hintereinander einen Vorgang', async () => {
+    const { result } = renderDraft()
+    const editor = result.current.editor!
+
+    for (let anschlag = 0; anschlag < 5; anschlag += 1) {
+      typeInto(editor)
+      await idle(saveDraftIdleMs / 2)
+    }
+    await idle(saveDraftIdleMs)
+
+    expect(saveDraftActionMock).toHaveBeenCalledTimes(1)
+  })
+
+  /** Wer nie absetzt, schöbe den Zeitpunkt sonst endlos vor sich her. */
+  it('schreibt trotzdem, wenn das Tippen gar nicht abreißt', async () => {
+    const { result } = renderDraft()
+    const editor = result.current.editor!
+
+    for (let verstrichen = 0; verstrichen < saveDraftCeilingMs; verstrichen += saveDraftIdleMs / 2) {
+      typeInto(editor)
+      await idle(saveDraftIdleMs / 2)
+    }
+
+    expect(saveDraftActionMock).toHaveBeenCalledTimes(1)
+  })
+
+  /**
+   * `reconcile` läuft beim Laden auf dem Server und kann das Dokument dabei ändern. Schriebe
+   * der Editor daraufhin von selbst, stünde ein frisch geladener Draft sofort als geändert da
+   * — und ein sofortiges Rückgängig hätte etwas rückgängig zu machen.
+   */
+  it('schreibt einen frisch geladenen Draft nicht von selbst', async () => {
+    const { result } = renderDraft(draftWithSuggestion)
+
+    await idle(saveDraftCeilingMs)
+
+    expect(saveDraftActionMock).not.toHaveBeenCalled()
+    expect(result.current.saveState).toBe('saved')
+  })
+})
+
+describe('Der Weg aus der Seite, den kein Ereignis meldet', () => {
+  /**
+   * Ein Schritt zurück im Browser navigiert im Router: die Seite wird nicht entladen, das
+   * Textfeld verliert den Fokus nicht, und `visibilitychange` feuert auch nicht. Es bleibt
+   * allein, dass der Arbeitsbereich aus dem Baum genommen wird — ohne diesen Auslöser war
+   * der zuletzt getippte Satz stumm verloren.
+   */
+  it('schreibt den Stand, wenn der Arbeitsbereich verschwindet', async () => {
+    const rendered = renderDraft()
+    typeInto(rendered.result.current.editor!)
+
+    await act(async () => rendered.unmount())
+
+    expect(saveDraftActionMock).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'draft-1', threads: [] }),
+    )
+  })
+
+  it('schreibt nichts, wenn dabei nichts offen war', async () => {
+    const rendered = renderDraft()
+
+    await act(async () => rendered.unmount())
+
+    expect(saveDraftActionMock).not.toHaveBeenCalled()
   })
 })
 
