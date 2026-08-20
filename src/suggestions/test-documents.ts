@@ -27,6 +27,14 @@ export function anchored(node: ProseMirrorNode, threadId: string): ProseMirrorNo
   return node.mark([...node.marks, schema.marks.threadAnchor.create({ threadId })])
 }
 
+/**
+ * Dieselbe Textstelle, wo sie nichts weiter trägt als den Anker. Die häufigere Gestalt —
+ * `anchored` daneben braucht, wer einen Anker über schon Ausgezeichnetes legt.
+ */
+export function anchoredText(value: string, threadId: string): ProseMirrorNode {
+  return anchored(text(value), threadId)
+}
+
 export function inserted(value: string, suggestionId: string): ProseMirrorNode {
   return schema.text(value, [schema.marks.insertion.create({ suggestionId })])
 }

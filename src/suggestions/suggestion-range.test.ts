@@ -1,43 +1,38 @@
-import type { Node as ProseMirrorNode } from '@tiptap/pm/model'
 import { describe, expect, it } from 'vitest'
-import { editorSchema as schema } from '@/editor/extensions'
 import { findMarkupRanges } from './suggestion-range'
-
-function deletion(text: string, suggestionId: string) {
-  return schema.text(text, [schema.marks.deletion.create({ suggestionId, quotedText: text })])
-}
-
-function insertion(text: string, suggestionId: string) {
-  return schema.text(text, [schema.marks.insertion.create({ suggestionId })])
-}
-
-function anchor(text: string, threadId: string) {
-  return schema.text(text, [schema.marks.threadAnchor.create({ threadId })])
-}
-
-function documentOf(...paragraphs: ProseMirrorNode[][]) {
-  return schema.topNodeType.create(
-    null,
-    paragraphs.map((content) => schema.nodes.paragraph.create(null, content)),
-  )
-}
+import {
+  anchored,
+  blockTypeChanged,
+  deleted,
+  documentOf,
+  inserted,
+  paragraph,
+  text,
+} from './test-documents'
 
 describe('Bereich einer Kennung', () => {
-  /** Unmarkierter Text im Inneren gehört dazu — er entsteht dort im Regelbetrieb (C-1). */
+  /**
+   * Unmarkierter Text im Inneren gehört dazu: er entsteht dort im Regelbetrieb, sobald jemand
+   * im Bearbeiten-Modus in einen Vorschlag hineinschreibt — der Markenwächter nimmt dem
+   * Getippten die Auszeichnung ab, und der Vorschlag bekommt so Löcher. Wer nur die
+   * markierten Stücke zusammenzöge, führe an dem Text vorbei, den das Übernehmen anfasst.
+   */
   it('reicht von der ersten bis zur letzten Marke und schließt Unmarkiertes ein', () => {
-    const doc = documentOf([
-      schema.text('Vor '),
-      deletion('Baum', 's1'),
-      schema.text('mitten'),
-      insertion('neu', 's1'),
-      schema.text(' nach'),
-    ])
+    const doc = documentOf(
+      paragraph(
+        text('Vor '),
+        deleted('Baum', 's1'),
+        text('mitten'),
+        inserted('neu', 's1'),
+        text(' nach'),
+      ),
+    )
 
     expect(findMarkupRanges(doc, 'suggestionId')).toEqual(new Map([['s1', { from: 5, to: 18 }]]))
   })
 
   it('hält die Bereiche zweier Vorschläge auseinander', () => {
-    const doc = documentOf([deletion('Baum', 's1')], [insertion('Pflege', 's2')])
+    const doc = documentOf(paragraph(deleted('Baum', 's1')), paragraph(inserted('Pflege', 's2')))
 
     expect(findMarkupRanges(doc, 'suggestionId')).toEqual(
       new Map([
@@ -49,7 +44,9 @@ describe('Bereich einer Kennung', () => {
 
   /** Dieselbe Erste-bis-letzte-Regel trägt die markierte Stelle eines Threads. */
   it('rechnet den Anker über die Thread-Kennung', () => {
-    const doc = documentOf([anchor('Baum', 't1'), schema.text('pflege'), anchor(' jetzt', 't1')])
+    const doc = documentOf(
+      paragraph(anchored(text('Baum'), 't1'), text('pflege'), anchored(text(' jetzt'), 't1')),
+    )
 
     expect(findMarkupRanges(doc, 'threadId')).toEqual(new Map([['t1', { from: 1, to: 17 }]]))
     expect(findMarkupRanges(doc, 'suggestionId')).toEqual(new Map())
@@ -61,13 +58,7 @@ describe('Bereich einer Kennung', () => {
    * zweite, stillschweigend andere Regel.
    */
   it('gibt einem Blockart-Vorschlag keinen Bereich', () => {
-    const doc = schema.topNodeType.create(
-      null,
-      schema.nodes.paragraph.create(
-        { blockTypeChange: { suggestionId: 's3', from: 'paragraph', to: 'heading2' } },
-        schema.text('Baumpflege'),
-      ),
-    )
+    const doc = documentOf(blockTypeChanged('s3', text('Baumpflege')))
 
     expect(findMarkupRanges(doc, 'suggestionId')).toEqual(new Map())
   })

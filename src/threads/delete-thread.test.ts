@@ -5,17 +5,19 @@ import { committedText } from '@/suggestions/committed-text'
 import { findSuggestionInvariantViolations } from '@/suggestions/suggestion-invariants'
 import { findSuggestionKind } from '@/suggestions/suggestion-kind'
 import type { Suggestion } from '@/suggestions/suggestion'
-import { deleted, documentOf, inserted, paragraph, text } from '@/suggestions/test-documents'
-import { editorSchema } from '@/editor/extensions'
+import {
+  anchoredText,
+  deleted,
+  documentOf,
+  inserted,
+  paragraph,
+  text,
+} from '@/suggestions/test-documents'
 import { findMarkedPlaces } from './marked-place'
 import type { Thread } from './thread'
 import { deleteThread } from './delete-thread'
 
 const angelegt = new Date('2026-08-19T10:00:00Z')
-
-function anchored(value: string, threadId: string) {
-  return editorSchema.text(value, [editorSchema.marks.threadAnchor.create({ threadId })])
-}
 
 function threadWith(...suggestions: Suggestion[]): Thread {
   return { id: 't1', quotedText: 'Baumpflege', createdAt: angelegt, messages: [], suggestions }
@@ -29,7 +31,7 @@ function suggestion(id: string, status: Suggestion['status']): Suggestion {
 function stateWithThread(): EditorState {
   return createEditorState(
     documentOf(
-      paragraph(anchored('Baum', 't1'), deleted('pflege', 's1'), inserted('betrieb', 's1'), text(' nach')),
+      paragraph(anchoredText('Baum', 't1'), deleted('pflege', 's1'), inserted('betrieb', 's1'), text(' nach')),
     ),
   )
 }
@@ -44,7 +46,7 @@ function stateWithInsertionAndDeletion(): EditorState {
   return createEditorState(
     documentOf(
       paragraph(
-        anchored('Baum', 't1'),
+        anchoredText('Baum', 't1'),
         inserted('werk', 's1'),
         text(' und '),
         deleted('Pflege', 's2'),

@@ -1,12 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { editorSchema as schema } from '@/editor/extensions'
-import { documentOf, paragraph, text } from '@/suggestions/test-documents'
+import { anchoredText, documentOf, paragraph, text } from '@/suggestions/test-documents'
 import type { Thread } from './thread'
 import { findMarkedPlaces, threadsInDocumentOrder } from './marked-place'
-
-function anchored(value: string, threadId: string) {
-  return schema.text(value, [schema.marks.threadAnchor.create({ threadId })])
-}
 
 function thread(id: string, createdAt: string): Thread {
   return { id, quotedText: id, createdAt: new Date(createdAt), messages: [], suggestions: [] }
@@ -22,7 +18,7 @@ describe('Die markierte Stelle eines Threads', () => {
    * Stelle reicht trotzdem von der ersten bis zur letzten Marke, samt allem dazwischen.
    */
   it('reicht von der ersten bis zur letzten Ankermarke, auch über ein Loch hinweg', () => {
-    const doc = documentOf(paragraph(anchored('Süd', 't1'), text('-Tor-'), anchored('Beet', 't1')))
+    const doc = documentOf(paragraph(anchoredText('Süd', 't1'), text('-Tor-'), anchoredText('Beet', 't1')))
 
     expect(findMarkedPlaces(doc).get('t1')).toEqual({ from: 1, to: 13 })
   })
@@ -31,7 +27,7 @@ describe('Die markierte Stelle eines Threads', () => {
 describe('Die Reihenfolge der Threads', () => {
   it('folgt der Position ihrer markierten Stelle im Text', () => {
     const doc = documentOf(
-      paragraph(anchored('Süd', 't2'), text('-Tor-'), anchored('Beet', 't1')),
+      paragraph(anchoredText('Süd', 't2'), text('-Tor-'), anchoredText('Beet', 't1')),
     )
     const threads = [thread('t1', '2026-08-19T10:00:00Z'), thread('t2', '2026-08-19T11:00:00Z')]
 
@@ -69,7 +65,7 @@ describe('Die Reihenfolge der Threads', () => {
 
   /** Der Redakteur darf jeden Text löschen — ein Thread überlebt seine Marke und die Liste. */
   it('stellt einen Thread ohne Anker ans Ende', () => {
-    const doc = documentOf(paragraph(text('Das '), anchored('Süd-Tor-Beet', 't2')))
+    const doc = documentOf(paragraph(text('Das '), anchoredText('Süd-Tor-Beet', 't2')))
     const threads = [thread('t1', '2026-08-19T10:00:00Z'), thread('t2', '2026-08-19T11:00:00Z')]
 
     expect(idsOf(threadsInDocumentOrder(threads, doc))).toEqual(['t2', 't1'])

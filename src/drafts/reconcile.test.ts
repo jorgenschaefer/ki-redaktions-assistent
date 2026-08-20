@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Suggestion } from '@/suggestions/suggestion'
 import {
+  anchoredText,
   blockTypeChanged,
   bold,
   bulletList,
@@ -23,10 +24,6 @@ function documentJSON(...blocks: Parameters<typeof documentOf>): EditorDocument 
 }
 
 /** Ein Anker im Text: dieselbe Marke wie im Editor, nur von Hand gesetzt. */
-function anchored(value: string, threadId: string) {
-  return editorSchema.text(value, [editorSchema.marks.threadAnchor.create({ threadId })])
-}
-
 function pending(id: string): Suggestion {
   return { id, reason: 'Genauer.', status: 'pending', createdAt: angelegt, decision: null }
 }
@@ -168,7 +165,7 @@ describe('Threads', () => {
    * ersten Laden jeden Anker ab — und kein Thread hätte danach noch eine Stelle.
    */
   it('behält einen Thread mit Anker unverändert', () => {
-    const withAnchor = documentJSON(paragraph(text('Baum'), anchored('pflege', 't1')))
+    const withAnchor = documentJSON(paragraph(text('Baum'), anchoredText('pflege', 't1')))
 
     const reconciled = reconcile(withAnchor, [threadWith()])
 
@@ -187,7 +184,7 @@ describe('Threads', () => {
 
   it('nimmt einen Anker ohne Thread-Zeile aus dem Dokument', () => {
     const reconciled = reconcile(
-      documentJSON(paragraph(text('Baum'), anchored('pflege', 't9'))),
+      documentJSON(paragraph(text('Baum'), anchoredText('pflege', 't9'))),
       [threadWith()],
     )
 
