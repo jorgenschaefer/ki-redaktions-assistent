@@ -2,8 +2,11 @@ import { describe, expect, it } from 'vitest'
 import type { Suggestion } from '@/suggestions/suggestion'
 import {
   blockTypeChanged,
+  bold,
+  bulletList,
   deleted,
   documentOf,
+  heading,
   inserted,
   paragraph,
   text,
@@ -187,5 +190,32 @@ describe('ein zweiter Ladevorgang', () => {
     expect(once.changed).toBe(true)
     expect(twice.changed).toBe(false)
     expect(twice).toEqual({ ...once, changed: false })
+  })
+})
+
+describe('das Schema, mit dem das Dokument wieder entsteht', () => {
+  /** Kursiv ist die einzige Marke ohne Baustein — sie kommt sonst in keiner Vorlage vor. */
+  function italic(value: string) {
+    return editorSchema.text(value, [editorSchema.marks.italic.create()])
+  }
+
+  /**
+   * Es ist dasselbe, aus dem der Editor entsteht. Belegt an einem Dokument, das jede Blockart
+   * und jede Textmarke des Editors trägt, statt am Vergleich zweier Schema-Objekte: eine
+   * zweite Extension-Liste, der eine davon fehlt, käme durch jede andere Vorlage hier
+   * hindurch und fiele erst beim Laden eines echten Drafts auf. Die Vorschlagsmarken selbst
+   * stehen schon in den Vorlagen darüber.
+   */
+  it('kennt jede Blockart und jede Textmarke, die der Editor anbietet', () => {
+    const everything = documentJSON(
+      heading(2, text('Baumpflege')),
+      paragraph(text('Die '), bold('Pflege'), text(' geht '), italic('weiter')),
+      bulletList(paragraph(text('Erster Punkt')), paragraph(text('Zweiter Punkt'))),
+    )
+
+    const reconciled = reconcile(everything, [])
+
+    expect(reconciled.doc).toEqual(everything)
+    expect(reconciled.changed).toBe(false)
   })
 })
