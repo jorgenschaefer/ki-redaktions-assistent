@@ -1,6 +1,10 @@
 import { readFile } from 'node:fs/promises'
 import { describe, expect, it } from 'vitest'
-import { conformingEditorDocumentSchema, createEmptyDocument } from './document'
+import {
+  conformingEditorDocumentSchema,
+  createEmptyDocument,
+  transferableDocument,
+} from './document'
 import { editorSchema } from './extensions'
 
 describe('leeres Dokument', () => {
@@ -101,3 +105,63 @@ describe('Dokument auf dem Schreibweg', () => {
     expect(conformingEditorDocumentSchema.safeParse('kein Dokument').success).toBe(false)
   })
 })
+
+describe('Dokument auf dem Weg zum Server', () => {
+  /** Ein Dokument, dessen Knoten und Marken durchweg Attribute tragen. */
+  const marked = editorSchema.nodeFromJSON({
+    type: 'doc',
+    content: [
+      {
+        type: 'heading',
+        attrs: {
+          level: 2,
+          blockTypeChange: { suggestionId: 's1', from: 'paragraph', to: 'heading2' },
+        },
+        content: [
+          {
+            type: 'text',
+            marks: [{ type: 'threadAnchor', attrs: { threadId: 't1' } }],
+            text: 'Baumpflege',
+          },
+        ],
+      },
+    ],
+  })
+
+  /**
+   * Der Grund, aus dem es diesen Weg gibt: ProseMirror legt jedes Attributobjekt mit
+   * `Object.create(null)` an. React hält so eines nicht für gewöhnlich und ersetzt es beim
+   * Aufruf einer Server Action durch einen Verweis, der serverseitig bei jedem Zugriff wirft.
+   */
+  it('bekommt von ProseMirror Attribute ohne Prototyp', () => {
+    const fromProseMirror = marked.toJSON()
+
+    expect(Object.getPrototypeOf(fromProseMirror.content[0].attrs)).toBeNull()
+  })
+
+  it('gibt jedes Attributobjekt mit gewöhnlichem Prototyp zurück', () => {
+    const transferable = transferableDocument(marked.toJSON())
+
+    expect(withoutPrototype(transferable)).toEqual([])
+  })
+
+  it('lässt den Inhalt, wie er war', () => {
+    const fromProseMirror = marked.toJSON()
+
+    expect(transferableDocument(fromProseMirror)).toEqual(fromProseMirror)
+  })
+})
+
+/** Die Pfade zu allen Objekten, die keinen gewöhnlichen Prototyp haben. */
+function withoutPrototype(value: unknown, path = 'doc'): string[] {
+  if (typeof value !== 'object' || value === null) return []
+  if (Array.isArray(value)) {
+    return value.flatMap((item, index) => withoutPrototype(item, `${path}[${index}]`))
+  }
+
+  const here = Object.getPrototypeOf(value) === Object.prototype ? [] : [path]
+
+  return here.concat(
+    Object.entries(value).flatMap(([key, item]) => withoutPrototype(item, `${path}.${key}`)),
+  )
+}

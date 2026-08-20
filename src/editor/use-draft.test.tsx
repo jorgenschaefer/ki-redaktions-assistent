@@ -273,6 +273,22 @@ describe('Stand des Drafts schreiben', () => {
     expect(saveDraftActionMock).toHaveBeenCalledTimes(1)
   })
 
+  /**
+   * Die Nutzlast geht durch React zur Server Action, und React ersetzt jedes Objekt, das es
+   * nicht für gewöhnlich hält, still durch einen Verweis, der serverseitig bei jedem Zugriff
+   * wirft. ProseMirrors Attributobjekte sind genau solche — ohne diesen Weg scheiterte jeder
+   * Speichervorgang, sobald irgendein Knoten oder eine Marke ein Attribut trägt.
+   */
+  it('schreibt das Dokument in einer Gestalt, die React übertragen kann', async () => {
+    const { result } = renderDraft(draftWithThread)
+    const editor = result.current.editor!
+    typeInto(editor)
+
+    await leave(editor.view)
+
+    expect(withoutPrototype(lastWrite().doc)).toEqual([])
+  })
+
   /** Ein Auslöser ohne Änderung kostet keine Runde zum Server. */
   it('schreibt nicht, wenn sich nichts geändert hat', async () => {
     const { result } = renderDraft()
@@ -1001,3 +1017,17 @@ describe('Einen Vorschlag an der Karte entscheiden', () => {
     expect(saveDraftActionMock).not.toHaveBeenCalled()
   })
 })
+
+/** Die Pfade zu allen Objekten, die keinen gewöhnlichen Prototyp haben. */
+function withoutPrototype(value: unknown, path = 'doc'): string[] {
+  if (typeof value !== 'object' || value === null) return []
+  if (Array.isArray(value)) {
+    return value.flatMap((item, index) => withoutPrototype(item, `${path}[${index}]`))
+  }
+
+  const here = Object.getPrototypeOf(value) === Object.prototype ? [] : [path]
+
+  return here.concat(
+    Object.entries(value).flatMap(([key, item]) => withoutPrototype(item, `${path}.${key}`)),
+  )
+}

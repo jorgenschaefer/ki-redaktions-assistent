@@ -20,6 +20,7 @@ import { anchorThread } from '@/threads/anchor-thread'
 import { deleteThread as deleteThreadFromDocument } from '@/threads/delete-thread'
 import { findMarkedPlaces, threadsInDocumentOrder } from '@/threads/marked-place'
 import { writtenByRedakteur, type Thread, type ThreadOnCard } from '@/threads/thread'
+import { transferableDocument } from './document'
 import { editorExtensions } from './extensions'
 
 /**
@@ -134,7 +135,7 @@ export function useDraft(
     async function writeDraft() {
       if (!editor || !unsavedChanges.current) return
 
-      const documentJson = editor.getJSON()
+      const documentJson = transferableDocument(editor.getJSON())
       unsavedChanges.current = false
 
       const result = await saveDraftAction({

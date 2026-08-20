@@ -54,6 +54,20 @@ function readWithEditorSchema(document: EditorDocument): EditorDocument | null {
 }
 
 /**
+ * Das Dokument, wie es eine Server Action entgegennehmen kann. ProseMirror legt jedes
+ * Attributobjekt mit `Object.create(null)` an; React hält so eines nicht für ein gewöhnliches
+ * Objekt und ersetzt es beim Aufruf still durch einen Verweis, der serverseitig bei jedem
+ * Zugriff wirft. Ohne diesen Weg scheiterte jeder Speichervorgang, sobald irgendein Knoten
+ * oder eine Marke ein Attribut trägt — und das tut spätestens der erste Kommentar.
+ *
+ * Der Fehlschlag wäre nicht zu übersehen, aber schwer zu deuten: die Server Action antwortet
+ * mit 200 und `{ ok: false }`, und im Zugriffsprotokoll steht nichts weiter.
+ */
+export function transferableDocument(document: EditorDocument): EditorDocument {
+  return structuredClone(document)
+}
+
+/**
  * Das leere Dokument entsteht aus dem geteilten Schema, damit es genau die Blockart trägt,
  * die das Schema für den ersten Absatz vorsieht. Ein geschriebenes Literal wüsste das nicht
  * und wiche still ab, sobald sich die Extension-Liste ändert.
