@@ -1,7 +1,7 @@
 import { act, fireEvent, renderHook } from '@testing-library/react'
 import { Fragment, Slice } from '@tiptap/pm/model'
 import { TextSelection } from '@tiptap/pm/state'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Draft } from '@/drafts/draft'
 import { askAiInThreadAction } from '@/ai/ai-actions'
 import { applyAiAnswer } from '@/ai/apply-ai-answer'
@@ -111,6 +111,23 @@ function lastWrite() {
 beforeEach(() => {
   vi.clearAllMocks()
   saveDraftActionMock.mockResolvedValue({ ok: true })
+})
+
+/**
+ * `visibilityState` ist am Dokument nur zu lesen; wer es setzen will, legt eine eigene
+ * Eigenschaft über den Getter des Prototyps.
+ */
+function setVisibility(state: DocumentVisibilityState) {
+  Object.defineProperty(document, 'visibilityState', { value: state, configurable: true })
+}
+
+/**
+ * Die eigene Eigenschaft muss wieder fort. Bleibt sie stehen, laufen alle folgenden Tests
+ * dieser Datei dauerhaft „verborgen“ — und ein Wächter, der gerade bei *sichtbarer* Seite
+ * schweigen soll, ließe sich nicht mehr prüfen: er wäre grün, ob es ihn gibt oder nicht.
+ */
+afterEach(() => {
+  Reflect.deleteProperty(document, 'visibilityState')
 })
 
 function renderDraft(given: Draft = draft, aiConfigured = true) {
@@ -252,14 +269,27 @@ describe('Stand des Drafts schreiben', () => {
     typeInto(result.current.editor!)
 
     await act(async () => {
-      Object.defineProperty(document, 'visibilityState', {
-        value: 'hidden',
-        configurable: true,
-      })
+      setVisibility('hidden')
       fireEvent(document, new Event('visibilitychange'))
     })
 
     expect(saveDraftActionMock).toHaveBeenCalledTimes(1)
+  })
+
+  /**
+   * Der Wechsel *zur* Seite hin ist kein Verlassen. Ohne diese Unterscheidung schriebe jeder
+   * Rückwechsel in den Tab einen Stand, den niemand geändert hat.
+   */
+  it('schreibt ihn nicht, wenn die Seite wieder sichtbar wird', async () => {
+    const { result } = renderDraft()
+    typeInto(result.current.editor!)
+
+    await act(async () => {
+      setVisibility('visible')
+      fireEvent(document, new Event('visibilitychange'))
+    })
+
+    expect(saveDraftActionMock).not.toHaveBeenCalled()
   })
 
   it('schreibt ihn, bevor die Seite verlassen wird', async () => {
