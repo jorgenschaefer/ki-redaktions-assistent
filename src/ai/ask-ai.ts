@@ -51,10 +51,27 @@ export async function askAiInThread(
     // Wer den Dienst betreibt, braucht dagegen den Unterschied — ein abgelehnter Schlüssel
     // sieht sonst aus wie ein stummes Modell, und beide Male steht im Zugriffsprotokoll
     // nichts als ein POST mit Status 200.
-    console.error('Der Modellaufruf ist gescheitert:', failure)
+    console.error('Der Modellaufruf ist gescheitert:', reasonOf(failure))
 
     return { ok: false, reason: 'failed' }
   }
+}
+
+/**
+ * Vom Fehlschlag geht sein **Grund** ins Protokoll und nicht er selbst. Der Fehler des SDK
+ * trägt die gesendete Nutzlast an sich, und die ist der ganze Draft samt jeder Zeile jedes
+ * Threads; Node druckt die eigenen Felder eines Fehlers mit aus. Ein Protokoll hat ein
+ * anderes Publikum als die Anwendung — der Text des Redakteurs gehört nicht hinein.
+ *
+ * Der Status kommt mit, weil er die Fälle trennt, für die die Zeile da ist: abgelehnter
+ * Schlüssel, Mengenbegrenzung, stummer Dienst.
+ */
+function reasonOf(failure: unknown): string {
+  if (!(failure instanceof Error)) return String(failure)
+
+  const status = 'statusCode' in failure ? ` (HTTP ${String(failure.statusCode)})` : ''
+
+  return `${failure.name}: ${failure.message}${status}`
 }
 
 type AiContextOutcome =

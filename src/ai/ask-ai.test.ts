@@ -1,10 +1,16 @@
+import { inspect } from 'node:util'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import '@/db/test-database'
 import { prisma } from '@/db/prisma'
 import { createDraftRecord, saveDraftRecord } from '@/drafts/draft-storage'
 import type { Thread } from '@/threads/thread'
 import { askAiInThread } from './ask-ai'
-import { modelAnswering, modelFailingWith, modelHangingUntilAborted } from './test-models'
+import {
+  modelAnswering,
+  modelFailingWith,
+  modelFailingWithSentPayload,
+  modelHangingUntilAborted,
+} from './test-models'
 
 afterEach(() => vi.restoreAllMocks())
 
@@ -70,6 +76,9 @@ const usableAnswer = JSON.stringify({
 })
 
 const failingModel = modelFailingWith('Netz weg')
+
+/** Ein Stück des Drafts, das in keinem Protokoll auftauchen darf. */
+const committedDraftText = 'Der Parkbetreiber plant die Pflege.'
 
 /** Was das Modell zu lesen bekommt — alle Textteile der Nachrichten in einer Zeichenkette. */
 function promptTextOf(model: { doGenerateCalls: { prompt: unknown }[] }): string {
@@ -227,6 +236,29 @@ describe('Ein gescheiterter Modellaufruf', () => {
     await askAiInThread({ draftId, threadId: 't1' }, failingModel)
 
     expect(logged.mock.calls.flat().join(' ')).toContain('Netz weg')
+  })
+
+  /**
+   * Der Fehler des SDK trägt die gesendete Nutzlast an sich, und die ist der ganze Draft
+   * samt jeder Zeile jedes Threads. Wer ihn im Ganzen protokolliert, schreibt den Text des
+   * Redakteurs in ein Protokoll, das ein anderes Publikum hat als die Anwendung —
+   * ausgelöst von etwas so Beiläufigem wie einem abgelehnten Schlüssel.
+   *
+   * Gemessen wird, was `console.error` wirklich ausgäbe: Node druckt die eigenen Felder
+   * eines Fehlers mit, `String(fehler)` sähe davon nichts.
+   */
+  it('schreibt den Grund ins Protokoll, aber nicht den Text des Drafts', async () => {
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const draftId = await draftWithThreads(askedThread)
+
+    await askAiInThread(
+      { draftId, threadId: 't1' },
+      modelFailingWithSentPayload('Schlüssel abgelehnt', committedDraftText),
+    )
+
+    const written = logged.mock.calls.flat().map((argument) => inspect(argument)).join(' ')
+    expect(written).toContain('Schlüssel abgelehnt')
+    expect(written).not.toContain(committedDraftText)
   })
 
   it('meldet eine schemawidrige Antwort als Fehlschlag', async () => {

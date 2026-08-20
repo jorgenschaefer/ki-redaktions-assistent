@@ -3,7 +3,7 @@
  * Sie stehen hier und nicht in jeder Testdatei, weil die Antwortgestalt des SDK an ihnen
  * hängt: eine zweite Fassung wiche still davon ab.
  */
-import type { LanguageModelV4GenerateResult } from '@ai-sdk/provider'
+import { APICallError, type LanguageModelV4GenerateResult } from '@ai-sdk/provider'
 import { MockLanguageModelV4 } from 'ai/test'
 
 /** Was zählt, ist die Antwort; die Abrechnung interessiert in einer Prüfung nicht. */
@@ -29,6 +29,23 @@ export function modelFailingWith(message: string): MockLanguageModelV4 {
   return new MockLanguageModelV4({
     doGenerate: async () => {
       throw new Error(message)
+    },
+  })
+}
+
+/**
+ * Ein Modell, das mit dem Fehler des SDK scheitert. Der trägt die gesendete Nutzlast an sich
+ * — und die ist der ganze Draft. Ein Test, der bloß `new Error` würfe, sähe das nie.
+ */
+export function modelFailingWithSentPayload(message: string, sent: string): MockLanguageModelV4 {
+  return new MockLanguageModelV4({
+    doGenerate: async () => {
+      throw new APICallError({
+        message,
+        url: 'https://api.openai.com/v1/responses',
+        requestBodyValues: { input: sent },
+        statusCode: 401,
+      })
     },
   })
 }
