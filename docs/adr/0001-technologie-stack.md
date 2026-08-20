@@ -1,7 +1,7 @@
 # ADR-0001: Technologie-Stack
 
 **Status:** Angenommen · 2026-08-18 · **richtiggestellt 2026-08-20** · **Anbieter gewechselt 2026-08-20**
-**Kontext-Spec:** `specs/001-editor-und-vorschlaege.md`
+**Kontext:** die abgelöste erste Spezifikation (gelöscht, siehe Nachtrag)
 
 > **Nachtrag 2026-08-20 — Versionsangabe und Begründung auf das Gebaute richtiggestellt.**
 > Die Entscheidung selbst gilt unverändert; berichtigt sind zwei Angaben, die auf dieses
@@ -36,7 +36,7 @@ Abweichungen vom empfohlenen Stack kosten Begründungsaufwand gegenüber der Pr�
 | Ebene | Wahl |
 |---|---|
 | Anwendung | Next.js 15, App Router, TypeScript |
-| Styling | Tailwind v4 auf eigenen Tokens; Radix-Primitiven für Dialog, Dropdown, Tooltip, Toast |
+| Styling | Tailwind v4 auf eigenen Tokens; Radix-Primitive für den Dialog |
 | Persistenz | Prisma mit SQLite (Datei) |
 | KI | Vercel AI SDK v7 (`ai`) mit `@ai-sdk/openai` v4 |
 | Modell | `gpt-5`, überschreibbar über die Umgebungsvariable `AI_MODEL` |

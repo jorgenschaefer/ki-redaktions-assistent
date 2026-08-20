@@ -2,11 +2,11 @@
 
 Ein Werkzeug, um kurze deutschsprachige Content-Drafts zu Stadtgrün, Straßenbäumen, Parks und Gärten gemeinsam mit einer KI zu schreiben. Man schreibt selbst, markiert eine Stelle, sagt der KI was daran stört — und bekommt gezielte, begründete Änderungsvorschläge, die als Diff im Text sichtbar sind und einzeln angenommen oder verworfen werden.
 
-> **Status: vorführbar.** Editor, Threads, Vorschläge und der KI-Aufruf stehen nach [Spec 002](specs/002-vorschlaege-der-ki-im-thread.md) und sind grün getestet. Ein mitgelieferter Demo-Draft zeigt den Kern ohne API-Key.
+> **Status: vorführbar.** Editor, Threads, Vorschläge und der KI-Aufruf stehen und sind grün getestet. Ein mitgelieferter Demo-Draft zeigt den Kern ohne API-Key.
 
 ## Setup
 
-Vorausgesetzt ist Node.js 20.19 oder neuer. Sonst nichts — kein Docker, keine Datenbankinstallation, keine Umgebungsvariable:
+Vorausgesetzt ist Node.js 20.19, 22.12 oder 24 und neuer (die geraden Linien, siehe `engines`). Sonst nichts — kein Docker, keine Datenbankinstallation, keine Umgebungsvariable:
 
 ```bash
 npm install              # erzeugt dabei auch den Prisma-Client
@@ -34,11 +34,11 @@ Ohne diese Datei bleibt die Anwendung vollständig bedienbar: „KI fragen“ st
 
 ## Priorisierung
 
-Gebaut wird **eine** Spec: [Spec 002 — Vorschläge der KI im Thread](specs/002-vorschlaege-der-ki-im-thread.md). Sie beschreibt den Ausschnitt, der zusammen ein vorführbares Ganzes ergibt: schreiben, eine Stelle markieren und kommentieren, die KI fragen, ihre begründeten Änderungen als Diff im Text sehen und einzeln übernehmen oder verwerfen.
+Gebaut wurde **ein** Ausschnitt, der zusammen ein vorführbares Ganzes ergibt: schreiben, eine Stelle markieren und kommentieren, die KI fragen, ihre begründeten Änderungen als Diff im Text sehen und einzeln übernehmen oder verwerfen.
 
-Ursprünglich war eine Dreiteilung geplant — erst der Mechanismus mit dem Menschen als deterministischem Aufrufer, dann die KI als zweiter Aufrufer derselben Kommandos, dann ein Quellenbereich. Diese Reihenfolge war unter drei Wochen richtig und stellt unter der Abgabefrist das bewertete Merkmal hinten an. [Spec 001](specs/001-editor-und-vorschlaege.md) bleibt als überholtes Dokument liegen: die vier gebauten Tickets sind gegen sie geschrieben, und ihr Domänenmodell gilt weiter.
+Ursprünglich war eine Dreiteilung geplant — erst der Mechanismus mit dem Menschen als deterministischem Aufrufer, dann die KI als zweiter Aufrufer derselben Kommandos, dann ein Quellenbereich. Diese Reihenfolge war unter drei Wochen richtig und stellte unter der Abgabefrist das bewertete Merkmal hinten an; gebaut wurde deshalb der zweite Schnitt zuerst. Die Spezifikationen und Tickets, gegen die gearbeitet wurde, sind mit ihrer Erledigung gelöscht — was von ihnen gilt, steht im Code, in den ADRs und hier.
 
-Was daraus gestrichen wurde, steht mit Begründung in [`specs/IDEAS.md`](specs/IDEAS.md) — allen voran der Vorschlagen-Modus für den Menschen (die KI ist jetzt der Erzeuger, er wäre Komfort), der Zeichenzähler, das entprellte Autospeichern und der ankerlose Dokument-Thread.
+Was daraus gestrichen wurde, steht mit Begründung in [`specs/IDEAS.md`](specs/IDEAS.md) — allen voran der Vorschlagen-Modus für den Menschen (die KI ist jetzt der Erzeuger, er wäre Komfort), der Zeichenzähler und der ankerlose Dokument-Thread.
 
 **Bewusst nicht eingeplant:** der Self-Check der KI (echte Umlaute, Zeichenlimit, keine erfundenen Zahlen) — eine Erweiterung, hinter der der Kern vorgeht.
 
@@ -51,7 +51,7 @@ Was daraus gestrichen wurde, steht mit Begründung in [`specs/IDEAS.md`](specs/I
 | [ADR-0003](docs/adr/0003-vorschlaege-als-auszeichnung-im-dokument.md) | Vorschläge als Auszeichnung im Dokument |
 | [ADR-0004](docs/adr/0004-threads-als-einzige-ki-oberflaeche.md) | Threads als einzige KI-Oberfläche |
 
-Die Gestaltungssprache ist in Spec 001 festgehalten; der Entwurf, aus dem sie entschieden wurde, liegt unter [`docs/design/`](docs/design/editor-korrekturfahne.html).
+Die Gestaltungssprache ist **Korrekturfahne**: Papierton, Serifen-Lesespalte, klassische Korrekturfarben — der Diff ist die Metapher, nicht bloß eine Einfärbung. Der Entwurf, aus dem sie entschieden wurde, liegt unter [`docs/design/`](docs/design/editor-korrekturfahne.html).
 
 ## Wie der Edit-Mechanismus funktioniert
 
@@ -66,7 +66,7 @@ Die KI schreibt das Dokument nie neu. Sie schlägt einzelne, begründete Änderu
 | **Übernehmen** | Marke entfernen, Text bleibt | Text löschen |
 | **Verwerfen** | Text löschen | Marke entfernen, Text bleibt |
 
-`committedText` zeigt den Text ohne die offenen Vorschläge und ist die einzige Quelle für Zeichenzähler, KI-Kontext und Zitatauflösung.
+`committedText` zeigt den Text ohne die offenen Vorschläge und ist die einzige Quelle für den KI-Kontext und die Zitatauflösung.
 
 **Warum so, und nicht anders.** Der erste Entwurf speicherte Vorschlagspositionen als Ganzzahlen neben dem Dokument und leitete beim Lesen ab, ob ein Vorschlag noch anwendbar ist. Vier Prüfrunden fanden jeweils blockierende Fehler, und jede Korrektur brachte einen neuen. Die Ursache war nie die Regel, sondern die zweite Kopie der Position. Liegt die Auszeichnung im Dokument, führt die Transaktionsmechanik des Editors sie mit, und die ganze Fehlerklasse entfällt. Die Einzelheiten stehen in [ADR-0003](docs/adr/0003-vorschlaege-als-auszeichnung-im-dokument.md).
 
@@ -93,11 +93,11 @@ Die KI schreibt das Dokument nie neu. Sie schlägt einzelne, begründete Änderu
 
 **Aus dem Speichermodell:**
 
-- **Gespeichert wird beim Verlassen des Titel- oder Textfeldes, beim Wechsel aus dem Tab, beim Schließen und vor jedem KI-Aufruf** — nicht laufend während des Tippens. Stirbt der Browser mitten im Satz (Absturz, Stromausfall), ist der angefangene Absatz verloren; alles, was einen dieser Auslöser passiert hat, überlebt den Reload unverändert. Entprelltes Speichern während des Tippens ist bewusst zurückgestellt, siehe [`specs/IDEAS.md`](specs/IDEAS.md).
+- **Gespeichert wird entprellt während des Tippens** — eine Sekunde nach dem letzten Anschlag, spätestens alle fünf Sekunden, wenn gar nicht abgesetzt wird. Sofort geschrieben wird außerdem beim Verlassen des Textfeldes, bei jeder Änderung an einer Karte, beim Wechsel aus dem Tab, beim Schließen, beim Verlassen der Seite und vor jedem KI-Aufruf. Ein gescheiterter Versuch wird von selbst wiederholt, mit wachsender Wartezeit, und die Rückkehr ins Netz stößt ihn sofort an. Verloren ist damit höchstens der angefangene Satz. **Der Titel** wird weiterhin beim Verlassen des Feldes geschrieben: ein entprellter Titel setzte mitten im Tippen den vorherigen zurück.
 
 **Aus dem Betriebsmodell:**
 
-- **Einzelnutzerbetrieb ohne Authentifizierung**, auf SQLite ohne Nebenläufigkeit. Zwei gleichzeitig geöffnete Browser-Tabs auf demselben Draft überschreiben sich gegenseitig — das wird nicht abgefangen. Die Validierung jeder Eingabe gilt trotzdem.
+- **Einzelnutzerbetrieb ohne Authentifizierung**, auf SQLite ohne Nebenläufigkeit. Zwei gleichzeitig geöffnete Browser-Tabs auf demselben Draft überschreiben sich gegenseitig — das wird nicht abgefangen, und seit entprellt gespeichert wird, steht dieses Fenster durchgehend offen statt nur an den Auslösern. Die Validierung jeder Eingabe gilt trotzdem. Der KI-Endpunkt ist damit auch unangemeldet erreichbar und gibt bei jedem Aufruf Geld beim Anbieter aus; für einen Betrieb über den Einzelplatz hinaus gehören Anmeldung und eine Mengenbegrenzung davor.
 - **Für die KI-Funktionen ist ein API-Key zwingend**, es gibt keinen Demo- oder Mock-Modus. Ohne Key bleiben Editor, Kommentare und die mitgelieferten Demo-Inhalte samt Übernehmen, Verwerfen und Veralten-Sperre vollständig bedienbar.
 - **Auf Desktop optimiert**, ab 1024 px. Das Layout bricht auf kleinen Bildschirmen nicht, ist dort aber nicht ausgearbeitet.
 
@@ -109,9 +109,9 @@ Gebaut wurde durchgehend mit **Claude Code**, in einer festen Kette eigener Skil
 
 | Phase | Werkzeug | Was es getan hat |
 |---|---|---|
-| Konzeption | Claude Opus, dialogisch (`/discovery`) | Spec 001 und die Abgabe-Spec 002, ADR-0001 bis ADR-0004. Der Mensch hat entschieden, das Werkzeug formuliert und die Folgen durchgerechnet. |
+| Konzeption | Claude Opus, dialogisch (`/discovery`) | Zwei Spezifikationen und ADR-0001 bis ADR-0004. Der Mensch hat entschieden, das Werkzeug formuliert und die Folgen durchgerechnet. |
 | Prüfung der Papiere | Kalt gegenlesende Prüfagenten | Sieben Durchgänge gegen Specs, ADRs und Ticketsätze, jeder mit dem Auftrag, das Artefakt für kaputt zu halten. |
-| Zerlegung | `/plan` | Spec 002 in zwölf Tickets mit Abhängigkeiten, Preconditions und `Out of scope`. |
+| Zerlegung | `/plan` | Die Abgabe-Spec in zwölf Tickets mit Abhängigkeiten, Preconditions und `Out of scope`. |
 | Bau | `/implement`, unbeaufsichtigt über Nacht | Ein Ticket je Lauf, RED-first, mit Ticket-eigener Qualitäts- und Codeprüfung vor jedem Commit. |
 | Abnahme | `/critique`, `/trace` | Prüfung des fertigen Standes gegen Spec und Konventionen. |
 

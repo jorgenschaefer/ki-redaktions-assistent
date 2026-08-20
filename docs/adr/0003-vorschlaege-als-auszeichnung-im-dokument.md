@@ -1,7 +1,7 @@
 # ADR-0003: Vorschläge als Auszeichnung im Dokument
 
 **Status:** Angenommen · 2026-08-18
-**Kontext-Spec:** `specs/001-editor-und-vorschlaege.md`
+**Kontext:** die abgelöste erste Spezifikation (gelöscht, siehe Nachtrag)
 **Hängt zusammen mit:** [ADR-0002](0002-editor-tiptap-prosemirror.md), [ADR-0004](0004-threads-als-einzige-ki-oberflaeche.md)
 
 ## Kontext
@@ -19,7 +19,7 @@ Die Frage, die alles andere bestimmt: **Wo liegt die Position eines Vorschlags?*
 | Auszeichnung | Art | Attribute | Bedeutung |
 |---|---|---|---|
 | `insertion` | Mark | `suggestionId` | Text, den ein Vorschlag hinzufügen will |
-| `deletion` | Mark | `suggestionId` | Text, den ein Vorschlag entfernen will |
+| `deletion` | Mark | `suggestionId`, `quotedText` | Text, den ein Vorschlag entfernen will |
 | `blockTypeChange` | Node-Attribut | `suggestionId`, `from`, `to` | Blockart, die ein Vorschlag setzen will |
 | `threadAnchor` | Mark | `threadId` | Textstelle, an der ein Kommentar-Thread hängt |
 
@@ -32,7 +32,7 @@ Ein `replace` ist kein eigener Typ, sondern eine `deletion` auf dem alten und ei
 | **Übernehmen** | Marke entfernen, Text bleibt | Text löschen |
 | **Verwerfen** | Text löschen | Marke entfernen, Text bleibt |
 
-Zwei Projektionen tragen den Rest: `committedText(doc)` (Einfügungen weg, Löschungen da — der Text, wie er ohne die Vorschläge dasteht) und `proposedText(doc)` (das Gegenteil, nur für Vorschau). `committedText` ist die einzige Quelle für Zeichenzähler, KI-Kontext, Zitatauflösung und Ausgabe; vier Verbraucher, die vorher auseinanderlaufen konnten, können es nicht mehr.
+Eine Projektion trägt den Rest: `committedText(doc)` — Einfügungen weg, Löschungen da, der Text, wie er ohne die Vorschläge dasteht. Sie ist die einzige Quelle für den KI-Kontext und die Zitatauflösung; Verbraucher, die vorher auseinanderlaufen konnten, können es nicht mehr.
 
 **Der eine Punkt, den Marken nicht von allein lösen.** Sie decken *vollständiges* Löschen strukturell ab: verschwindet der Text, verschwindet der Vorschlag. *Teilweises* Ändern decken sie nicht — die Marke bleibt über Text liegen, den der Nutzer inzwischen umgeschrieben hat. Deshalb speichert jeder Vorschlag seinen **Wortlaut** und ein Zeichenkettenvergleich meldet „Text geändert".
 
@@ -98,3 +98,15 @@ Die Klartextprojektion ist deshalb **an Beispielen festgenagelt**, bevor Code en
 - **Status ist trotzdem ein zweiter Speicherort.** Eine offene Zeile ohne Marken, Marken ohne Zeile — beides ist erreichbar. `reconcile` läuft deshalb serverseitig beim Laden, bevor der Editor entsteht; liefe es im Editor, wäre seine Änderung der erste Eintrag der Undo-Historie und der frisch geladene Draft ungespeichert.
 - **Die Mechanik ist reine Funktionslogik und gut testbar.** Die drei von der Aufgabenstellung benannten Prüfpunkte sind schnelle Unit-Tests gegen einen nackten `EditorState`, keine E2E-Tests — vorausgesetzt, das Modul exportiert benannte Kommandos statt nur auf Tastaturereignisse zu reagieren.
 - **Die Oberfläche muss niemandem erklärt werden**, weil sie aus Google Docs bekannt ist. Das war der ausschlaggebende Grund und ist eine Entscheidung zugunsten des Produktgefühls, nicht der Technik.
+
+## Nachtrag
+
+Zwei Angaben oben nannten Dinge, die nie gebaut wurden, und sind
+richtiggestellt: `proposedText` — die Gegenprojektion für eine Vorschau — gibt es
+nicht, und von den vier genannten Verbrauchern von `committedText` blieben zwei;
+Zeichenzähler und Ausgabe sind unter der Abgabefrist gestrichen worden. Die
+`deletion`-Marke trägt neben ihrer Kennung den festgehaltenen Wortlaut, worauf
+sich der Abschnitt über „Text geändert" weiter unten ohnehin stützt.
+
+Die Spezifikationen, auf die dieses Dokument sich bezog, sind mit ihrer
+Erledigung gelöscht. Die Entscheidung selbst gilt unverändert.

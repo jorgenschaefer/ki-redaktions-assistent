@@ -1,7 +1,7 @@
 # ADR-0004: Threads als einzige KI-Oberfläche
 
 **Status:** Angenommen · 2026-08-18 · **teilweise zurückgestellt 2026-08-19**
-**Kontext-Spec:** `specs/002-vorschlaege-der-ki-im-thread.md` (zuvor `001`)
+**Kontext:** die Spezifikationen des Laufs (mit ihrer Erledigung gelöscht)
 **Hängt zusammen mit:** [ADR-0003](0003-vorschlaege-als-auszeichnung-im-dokument.md)
 
 > **Nachtrag 2026-08-19 — der ankerlose Dokument-Thread wird nicht gebaut.**

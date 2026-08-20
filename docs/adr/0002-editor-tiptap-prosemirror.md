@@ -1,7 +1,7 @@
 # ADR-0002: Rich-Text-Editor — Tiptap auf ProseMirror
 
 **Status:** Angenommen · 2026-08-18
-**Kontext-Spec:** `specs/001-editor-und-vorschlaege.md`
+**Kontext:** die Spezifikationen des Laufs (mit ihrer Erledigung gelöscht)
 **Hängt zusammen mit:** [ADR-0003](0003-vorschlaege-als-auszeichnung-im-dokument.md)
 
 ## Kontext

@@ -26,25 +26,6 @@ Ein Eintrag hier ist nicht abgelehnt, sondern vertagt. `/discovery` liest diese 
 
 **Würde berühren:** Eine Prüfstufe zwischen Modellantwort und Anlegen der Suggestions; neuer Suggestion-Status oder ein Warnhinweis an der Vorschlagszeile; sichtbare Meldung, wenn eine Anforderung nicht erfüllbar ist, statt stillschweigender Übernahme. Setzt den Zeichenzähler voraus, der ebenfalls hier liegt.
 
-### Entprelltes Autospeichern
-
-**Problem:** Gespeichert wird beim Verlassen des Feldes, bei `visibilitychange`,
-bei `beforeunload` und vor jedem KI-Aufruf. Wer tippt und dabei den Browser
-verliert — Absturz, Stromausfall, geschlossener Laptop ohne sauberes Entladen —
-verliert den angefangenen Absatz. Ein entprelltes Speichern während des Tippens
-schlösse die Lücke.
-
-**Warum vertagt:** Die Auslöser decken jeden realistischen Weg aus der Seite ab;
-was bleibt, ist der Absturz. Der teure Teil ist nicht das Entprellen selbst,
-sondern seine Wechselwirkung mit dem Vorschlagsmodell: die Anforderung war, dass ein
-zwischenzeitliches Speichern **weder die Gruppierung von Vorschlägen noch den
-festgehaltenen Wortlaut** verändert, und das ist mit gefälschten Zeitgebern zu
-prüfen. Dieselbe Eingabefolge muss mit und ohne Speichern dasselbe ergeben.
-
-**Würde berühren:** Den Schreibweg des Editors, US-2 der MVP-Spec, und die Tests, die
-Speichern gegen Vorschlagsgruppierung stellen. Nicht das Datenmodell — die
-Speicheroperation selbst gibt es bereits.
-
 ### Vorschlagen-Modus für den Menschen
 
 **Problem:** Vorschläge kommen ausschließlich von der KI. Ein Redakteur, der einem Kollegen eine Änderung vorschlagen will statt sie anzuwenden — der Suggesting-Modus aus Google Docs — kann das nicht.
@@ -159,7 +140,7 @@ Speicheroperation selbst gibt es bereits.
 
 ### Zwei offene Tabs auf demselben Draft
 
-**Problem:** Zwei Browser-Tabs auf demselben Draft überschreiben sich beim Autosave gegenseitig, ohne Warnung.
+**Problem:** Zwei Browser-Tabs auf demselben Draft überschreiben sich beim Autospeichern gegenseitig, ohne Warnung. Seit entprellt gespeichert wird, steht dieses Fenster durchgehend offen statt nur an einzelnen Auslösern.
 
 **Warum vertagt:** Als Einzelnutzer-Einschränkung deklariert statt gelöst. Eine echte Lösung ist Konfliktbehandlung und damit eine kleine Kollaborationsmechanik.
 
