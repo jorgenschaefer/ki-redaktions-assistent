@@ -57,12 +57,20 @@ export function ThreadSidebar({
     <aside
       ref={sidebar}
       aria-labelledby={sidebarHeadingId}
-      className="border-rule bg-paper-sunken/40 flex w-88 shrink-0 flex-col overflow-y-auto border-l"
+      // `relative` trägt: die Spalte scrollt für sich, und ohne Positionsbezug bezöge sich ein
+      // absolut positionierter Nachfahne — die nur hörbaren Texte an den Diff-Zeilen sind
+      // welche — auf den Seitenkörper, entkäme dem Zuschnitt und machte die ganze Seite
+      // scrollbar, sodass der Kopfbereich aus dem Bild schöbe.
+      className="border-rule bg-paper-sunken/40 relative flex w-88 shrink-0 flex-col overflow-y-auto border-l"
     >
       <h2
         id={sidebarHeadingId}
         tabIndex={-1}
-        className="border-rule text-muted text-label focus-visible:outline-ink sticky top-0 z-10 border-b bg-inherit px-4 py-3.5 font-semibold tracking-[0.11em] uppercase focus-visible:outline-2 focus-visible:-outline-offset-2"
+        // Deckend und nicht im Ton der Spalte geerbt: die Überschrift bleibt beim Scrollen
+        // stehen, und der Ton der Spalte ist durchscheinend — der Text der Karten stünde
+        // sonst durch sie hindurch. `bg-paper` liegt dem Ton der Spalte so nah, dass keine
+        // Kante entsteht.
+        className="border-rule bg-paper text-muted text-label focus-visible:outline-ink sticky top-0 z-10 border-b px-4 py-3.5 font-semibold tracking-[0.11em] uppercase focus-visible:outline-2 focus-visible:-outline-offset-2"
       >
         Threads
       </h2>

@@ -125,6 +125,30 @@ describe('Seitenleiste der Threads', () => {
     expect(screen.getByRole('heading', { name: 'Threads' })).toBeInTheDocument()
   })
 
+  /**
+   * Die Spalte scrollt für sich. Ein absolut positionierter Nachfahre — die nur hörbaren
+   * Texte an den Diff-Zeilen sind welche — bezieht sich sonst auf den Seitenkörper statt auf
+   * sie, entkommt ihrem Zuschnitt und macht die ganze Seite scrollbar: der Kopfbereich
+   * schöbe sich aus dem Bild. Das hält nur ein Positionsbezug auf der scrollenden Spalte.
+   */
+  it('bindet absolut positionierte Inhalte an die scrollende Spalte', () => {
+    renderSidebar([thread('t1', 'Klingt zu technisch.')])
+
+    const sidebar = screen.getByRole('complementary', { name: 'Threads' })
+    expect(sidebar).toHaveClass('overflow-y-auto', 'relative')
+  })
+
+  /**
+   * Die Überschrift bleibt beim Scrollen stehen und muss deshalb decken, was unter ihr
+   * durchläuft. Der Farbton der Spalte ist durchscheinend; geerbt ergäbe er eine Überschrift,
+   * durch die der Text der Karten hindurchsteht.
+   */
+  it('deckt mit der stehenden Überschrift, was unter ihr durchläuft', () => {
+    renderSidebar([thread('t1', 'Klingt zu technisch.')])
+
+    expect(screen.getByRole('heading', { name: 'Threads' })).toHaveClass('bg-paper')
+  })
+
   it('zeigt je Thread den verankerten Wortlaut und den Verlauf', () => {
     renderSidebar([thread('t1', 'Klingt zu technisch.')])
 
