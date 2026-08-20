@@ -13,11 +13,11 @@ import { aiRequestTimeoutMs, configuredAiModel, isAiConfigured } from './ask-mod
 
 export async function askAiInThreadAction(input: unknown): Promise<AskAiResult> {
   const parsed = askAiSchema.safeParse(input)
-  if (!parsed.success) return { ok: false, reason: 'invalid' }
+  if (!parsed.success) return { ok: false }
 
   // Ohne Schlüssel wird kein Aufruf versucht. Die Schaltfläche sagt das schon vorher; hier
   // steht es noch einmal, weil der Endpunkt aus dem Browser erreichbar ist.
-  if (!isAiConfigured()) return { ok: false, reason: 'not-configured' }
+  if (!isAiConfigured()) return { ok: false }
 
   return askAiInThread(
     parsed.data,

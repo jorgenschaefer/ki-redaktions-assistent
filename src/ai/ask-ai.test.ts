@@ -190,7 +190,7 @@ describe('Die KI in einem Thread fragen', () => {
 
     const result = await askAiInThread({ draftId, threadId: 't2' }, model)
 
-    expect(result).toEqual({ ok: false, reason: 'without-anchor' })
+    expect(result).toEqual({ ok: false })
     expect(model.doGenerateCalls).toEqual([])
   })
 
@@ -220,7 +220,6 @@ describe('Ein gescheiterter Modellaufruf', () => {
 
     expect(await askAiInThread({ draftId, threadId: 't1' }, failingModel)).toEqual({
       ok: false,
-      reason: 'failed',
     })
   })
 
@@ -267,7 +266,6 @@ describe('Ein gescheiterter Modellaufruf', () => {
 
     expect(await askAiInThread({ draftId, threadId: 't1' }, model)).toEqual({
       ok: false,
-      reason: 'failed',
     })
   })
 
@@ -279,7 +277,7 @@ describe('Ein gescheiterter Modellaufruf', () => {
         modelHangingUntilAborted(),
         AbortSignal.timeout(5),
       ),
-    ).toEqual({ ok: false, reason: 'failed' })
+    ).toEqual({ ok: false })
   })
 
   /** Thread, Vorschläge und der Auszeichnungsbestand bleiben, wie sie standen. */

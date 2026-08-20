@@ -192,7 +192,7 @@ describe('Die KI in einem Thread fragen', () => {
 
   /** Ein Fehlschlag lässt Karte und Text, wie sie waren, und sagt es an der Karte. */
   it('lässt einen Fehlschlag Karte und Text unverändert', async () => {
-    vi.mocked(askAiInThreadAction).mockResolvedValue({ ok: false, reason: 'failed' })
+    vi.mocked(askAiInThreadAction).mockResolvedValue({ ok: false })
     render(<DraftWorkspace draft={anchoredDraft} aiConfigured />)
     const card = screen.getByRole('article', { name: 'Süd-Tor-Beet' })
 

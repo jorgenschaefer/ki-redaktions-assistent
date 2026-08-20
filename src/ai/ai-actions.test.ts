@@ -17,7 +17,7 @@ describe('Endpunkt „KI fragen“', () => {
   it('weist eine Nutzlast ohne Kennungen ab', async () => {
     vi.stubEnv('OPENAI_API_KEY', 'sk-test')
 
-    expect(await askAiInThreadAction({})).toEqual({ ok: false, reason: 'invalid' })
+    expect(await askAiInThreadAction({})).toEqual({ ok: false })
   })
 
   it('weist eine Nutzlast mit leerer Thread-Kennung ab', async () => {
@@ -25,7 +25,6 @@ describe('Endpunkt „KI fragen“', () => {
 
     expect(await askAiInThreadAction({ draftId: 'd1', threadId: '  ' })).toEqual({
       ok: false,
-      reason: 'invalid',
     })
   })
 
@@ -35,7 +34,6 @@ describe('Endpunkt „KI fragen“', () => {
 
     expect(await askAiInThreadAction({ draftId: 'd1', threadId: 't1' })).toEqual({
       ok: false,
-      reason: 'not-configured',
     })
   })
 
@@ -46,7 +44,7 @@ describe('Endpunkt „KI fragen“', () => {
    */
   it('gibt dem Aufruf eine Frist mit', async () => {
     vi.stubEnv('OPENAI_API_KEY', 'sk-test')
-    vi.mocked(askAiInThread).mockResolvedValueOnce({ ok: false, reason: 'failed' })
+    vi.mocked(askAiInThread).mockResolvedValueOnce({ ok: false })
 
     await askAiInThreadAction({ draftId: 'd1', threadId: 't1' })
     const signal = vi.mocked(askAiInThread).mock.calls[0][2]

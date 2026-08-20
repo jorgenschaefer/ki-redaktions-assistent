@@ -28,12 +28,14 @@ export const askAiSchema = z.object({
 export type AskAi = z.infer<typeof askAiSchema>
 
 /**
- * `without-anchor` ist keine Störung, sondern ein Zustand: der Redakteur hat die Textstelle
- * weggeschrieben, und es gibt keine Spanne mehr, in der ein Zitat aufzulösen wäre.
+ * Ein Fehlschlag trägt keinen Grund über die Leitung. Der Redakteur bekommt seinen Grund
+ * ohnehin nicht von hier: ob ein Schlüssel eingerichtet ist und ob der Thread noch einen
+ * Anker hat, rechnet die Karte aus dem aus, was vor ihr steht — schneller und ohne Runde zum
+ * Server. Ein zweiter, nie gelesener Satz derselben Gründe wiche von jenem nur ab.
+ *
+ * Was der Betrieb wissen muss, steht im Protokoll und nicht in der Antwort.
  */
-export type AskAiFailure = 'invalid' | 'not-configured' | 'without-anchor' | 'failed'
-
-export type AskAiResult = { ok: true; answer: AiAnswer } | { ok: false; reason: AskAiFailure }
+export type AskAiResult = { ok: true; answer: AiAnswer } | { ok: false }
 
 export async function askAiInThread(
   asked: AskAi,
@@ -53,7 +55,7 @@ export async function askAiInThread(
     // nichts als ein POST mit Status 200.
     console.error('Der Modellaufruf ist gescheitert:', reasonOf(failure))
 
-    return { ok: false, reason: 'failed' }
+    return { ok: false }
   }
 }
 
@@ -74,9 +76,7 @@ function reasonOf(failure: unknown): string {
   return `${failure.name}: ${failure.message}${status}`
 }
 
-type AiContextOutcome =
-  | { ok: true; context: AiContext }
-  | { ok: false; reason: Extract<AskAiFailure, 'invalid' | 'without-anchor'> }
+type AiContextOutcome = { ok: true; context: AiContext } | { ok: false }
 
 /**
  * Der Kontext steht **vor** dem Aufruf fest: fehlt der Thread oder seine markierte Stelle,
@@ -84,14 +84,17 @@ type AiContextOutcome =
  */
 async function aiContextOf(asked: AskAi): Promise<AiContextOutcome> {
   const draft = await getDraftById(asked.draftId)
-  if (!draft) return { ok: false, reason: 'invalid' }
+  if (!draft) return { ok: false }
 
   const thread = draft.threads.find((candidate) => candidate.id === asked.threadId)
-  if (!thread) return { ok: false, reason: 'invalid' }
+  if (!thread) return { ok: false }
 
   const doc = editorSchema.nodeFromJSON(draft.doc)
+  // Kein Anker ist keine Störung, sondern ein Zustand: der Redakteur hat die Textstelle
+  // weggeschrieben, und es gibt keine Spanne mehr, in der ein Zitat aufzulösen wäre. Die
+  // Karte sagt das von sich aus; hier wird nur nicht gefragt.
   const markedPlace = findMarkedPlaces(doc).get(thread.id)
-  if (!markedPlace) return { ok: false, reason: 'without-anchor' }
+  if (!markedPlace) return { ok: false }
 
   return {
     ok: true,
