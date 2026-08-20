@@ -108,6 +108,7 @@ export function createSaveDraftSchedule({
       // Vor dem `await` beansprucht: wer währenddessen tippt, macht wieder schmutzig, und
       // „Gespeichert" unten unterbleibt dann zu Recht.
       pending = false
+      report('saving')
 
       if (await write()) {
         attempt = 0

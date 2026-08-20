@@ -58,10 +58,12 @@ export type RenameDraft = z.infer<typeof renameDraftSchema>
 export const deleteDraftSchema = z.object({ id: draftIdSchema })
 
 /**
- * Ob der Stand des Drafts geschrieben ist. `failed` ist kein Zwischending: es sagt, dass die
- * Änderung noch aussteht **und** der Versuch gescheitert ist.
+ * Ob der Stand des Drafts geschrieben ist. `saving` ist der Vorgang selbst, `unsaved` das
+ * Warten davor — seit entprellt geschrieben wird, liegen zwischen beiden bis zu fünf
+ * Sekunden, und ein Redakteur, der zusieht, soll den Unterschied erkennen. `failed` ist kein
+ * Zwischending: es sagt, dass die Änderung noch aussteht **und** der Versuch gescheitert ist.
  */
-export type DraftSaveState = 'saved' | 'unsaved' | 'failed'
+export type DraftSaveState = 'saved' | 'unsaved' | 'saving' | 'failed'
 
 /** Was die Startseite je Draft zeigt — ohne das Dokument, das sie nicht darstellt. */
 export type DraftSummary = {

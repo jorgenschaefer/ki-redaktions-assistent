@@ -67,6 +67,16 @@ describe('Kopfbereich der Editor-Seite', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Nicht gespeichert')
   })
 
+  /**
+   * Zwischen „steht aus" und „ist geschrieben" liegt seit der Entprellung eine spürbare
+   * Weile. Ohne eigenen Satz sähe der Redakteur den laufenden Vorgang als Stillstand.
+   */
+  it('sagt, während geschrieben wird', () => {
+    render(<DraftHeader draft={draft} saveState="saving" />)
+
+    expect(screen.getByRole('status')).toHaveTextContent('Wird gespeichert')
+  })
+
   /** Ein Fehlschlag darf nicht als „gespeichert“ durchgehen — der Redakteur muss ihn sehen. */
   it('macht einen gescheiterten Speichervorgang laut', () => {
     render(<DraftHeader draft={draft} saveState="failed" />)

@@ -11,6 +11,7 @@ import { TargetFormatBadge } from './target-format-badge'
 const saveStateNotices: Record<DraftSaveState, { text: string; dot: string; role: 'status' | 'alert' }> = {
   saved: { text: 'Gespeichert', dot: 'bg-emerald-700', role: 'status' },
   unsaved: { text: 'Nicht gespeichert', dot: 'bg-muted', role: 'status' },
+  saving: { text: 'Wird gespeichert …', dot: 'bg-muted', role: 'status' },
   failed: { text: 'Speichern fehlgeschlagen', dot: 'bg-deletion', role: 'alert' },
 }
 
