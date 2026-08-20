@@ -43,7 +43,8 @@ describe('Startseite', () => {
     expect(screen.getByRole('heading', { name: 'Noch kein Draft' })).toBeInTheDocument()
     expect(screen.getByText(/Entwurf/)).toBeInTheDocument()
     expect(screen.queryByRole('listitem')).not.toBeInTheDocument()
-    // Zwei: die Aktion im Kopfbereich und die des Empty States, die US-1.2 verlangt.
+    // Zwei: die Aktion steht im Kopfbereich und noch einmal mitten im leeren Zustand — wer
+    // vor einer leeren Liste sitzt, soll den Weg dort finden, wo er hinsieht.
     expect(screen.getAllByRole('button', { name: 'Neuer Draft' })).toHaveLength(2)
   })
 

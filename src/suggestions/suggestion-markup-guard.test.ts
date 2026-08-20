@@ -30,7 +30,9 @@ function plainDocument(): ProseMirrorNode {
 
 /**
  * Ein Plugin, das vor dem Wächter auf die Eingabe des Nutzers eine eigene Transaktion
- * anhängt — so, wie es der Vorschlagen-Modus späterer Tickets tun wird.
+ * anhängt. Der Wächter darf sich davon nicht beirren lassen: was er als Nutzereingabe
+ * behandelt, entscheidet die Herkunft der Transaktion und nicht ihre Nachbarschaft. Die drei
+ * Fälle unten fahren ihn gegen genau diese Verschachtelung.
  */
 function appendingPlugin(append: (transaction: Transaction) => Transaction): Plugin {
   return new Plugin({

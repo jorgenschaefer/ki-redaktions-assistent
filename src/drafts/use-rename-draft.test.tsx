@@ -192,7 +192,10 @@ describe('Schreibweg „Draft umbenennen“', () => {
     expect(result.current.title).toBe('Baumpflege')
   })
 
-  /** Nach dem Speichern ist der neue Titel der, auf den US-3.2 zurückfällt. */
+  /**
+   * Der Rückfall gilt dem zuletzt **gespeicherten** Titel, nicht dem, mit dem das Feld
+   * geladen wurde: nach einer geglückten Umbenennung ist der neue der gültige.
+   */
   it('stellt beim zweiten Mal den zuletzt gespeicherten Titel wieder her', async () => {
     const { result } = renderHook(() => useRenameDraft('draft-1', 'Baumpflege'))
     act(() => result.current.changeTitle('Redispatch 2.0'))
