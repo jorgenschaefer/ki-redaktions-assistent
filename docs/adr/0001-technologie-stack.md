@@ -1,7 +1,15 @@
 # ADR-0001: Technologie-Stack
 
-**Status:** Angenommen · 2026-08-18
+**Status:** Angenommen · 2026-08-18 · **richtiggestellt 2026-08-20**
 **Kontext-Spec:** `specs/001-editor-und-vorschlaege.md`
+
+> **Nachtrag 2026-08-20 — Versionsangabe und Begründung auf das Gebaute richtiggestellt.**
+> Die Entscheidung selbst gilt unverändert; berichtigt sind zwei Angaben, die auf dieses
+> Repository nie zutrafen. Die Entscheidungstabelle nannte „Vercel AI SDK v5“ — installiert
+> ist `ai@7`, seit die Abhängigkeit überhaupt existiert. Und das offizielle
+> `@anthropic-ai/sdk` war unter anderem deshalb verworfen worden, weil das Vercel-SDK
+> „`streamText` + `tools` + `useChat` genau die Streaming-Chat-Mechanik mitbringt, die wir
+> sonst von Hand bauen“ — keines der drei kommt im Code vor.
 
 ## Kontext
 
@@ -21,7 +29,7 @@ Abweichungen vom empfohlenen Stack kosten Begründungsaufwand gegenüber der Pr�
 | Anwendung | Next.js 15, App Router, TypeScript |
 | Styling | Tailwind v4 auf eigenen Tokens; Radix-Primitiven für Dialog, Dropdown, Tooltip, Toast |
 | Persistenz | Prisma mit SQLite (Datei) |
-| KI | Vercel AI SDK v5 mit `@ai-sdk/anthropic` |
+| KI | Vercel AI SDK v7 (`ai`) mit `@ai-sdk/anthropic` v4 |
 | Modell | `claude-opus-5`, überschreibbar über die Umgebungsvariable `AI_MODEL` |
 | Tests | Vitest für das Vorschlags-Modul und die Repository-Schicht, React Testing Library für die Oberfläche — kein Playwright |
 
@@ -31,7 +39,7 @@ Der Rich-Text-Editor ist bewusst nicht Teil dieser Entscheidung — siehe [ADR-0
 
 **Postgres statt SQLite.** Verworfen. Postgres bedeutet Docker oder eine lokale Serverinstallation und damit einen Aufbau-Schritt vor dem ersten Start. SQLite ist eine Datei; `npm install && npx prisma migrate dev && npm run dev` genügt. Die Aufgabenstellung nennt beide Optionen gleichrangig, und für genau einen lokalen Nutzer ohne Nebenläufigkeit gibt Postgres nichts zurück.
 
-**Offizielles `@anthropic-ai/sdk` statt Vercel AI SDK.** Ernsthaft erwogen. Das offizielle SDK gibt mehr Kontrolle über Tool-Use, Thinking-Konfiguration und Streaming-Details. Verworfen, weil dessen `streamText` + `tools` + `useChat` genau die Streaming-Chat-Mechanik mitbringt, die wir sonst von Hand bauen — bei einem Zeitbudget von 2–3 Tagen ist das der Unterschied zwischen poliert und halbfertig.
+**Offizielles `@anthropic-ai/sdk` statt Vercel AI SDK.** Ernsthaft erwogen. Das offizielle SDK gibt mehr Kontrolle über Tool-Use, Thinking-Konfiguration und Streaming-Details. Verworfen, weil zwei Dinge es tragen, die wir tatsächlich benutzen. Erstens die **strukturierte Ausgabe**: `Output.object` führt die Antwort am Rand durch dasselbe Zod-Schema wie jede andere Fremdeingabe, statt sie von Hand zu zerlegen. Zweitens der **austauschbare Anbieter**: weil das Modell ein Argument ist, hängt der ganze Vorschlagsweg im Test an einem `MockLanguageModelV4` statt an einem echten Aufruf. Die Streaming-Chat-Mechanik des SDK ist ausdrücklich **kein** Grund — die Entscheidung lautet **ein Aufruf, kein Streaming**, und es gibt genau einen Modellaufruf: `generateText`.
 
 **shadcn/ui vollständig übernehmen.** Verworfen. Es liefert schnell viel, aber mit einer sofort wiedererkennbaren Standardästhetik. Die Aufgabenstellung misst den ersten Produkteindruck. Wir übernehmen die Radix-Primitiven darunter — Zugänglichkeit und Fokusverwaltung sind gelöste Probleme, die niemand nachbauen sollte — und gestalten alles Sichtbare auf eigenen Tokens.
 
