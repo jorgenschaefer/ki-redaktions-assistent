@@ -27,10 +27,23 @@ const markupAttribute = { default: null, rendered: false }
  */
 export type MarkupIdentityAttribute = 'suggestionId' | 'threadId'
 
-export const markupIdentityAttributes: Record<string, MarkupIdentityAttribute> = {
+export const markupIdentityAttributes = {
   insertion: 'suggestionId',
   deletion: 'suggestionId',
   threadAnchor: 'threadId',
+} satisfies Record<string, MarkupIdentityAttribute>
+
+/**
+ * Welche Kennung die Marke dieses Namens trägt — **oder keine**, weil sie gar keine
+ * Auszeichnung ist. `bold` und `italic` sind der Regelfall dieses `undefined`, und die
+ * Aufrufer hängen daran: ein Wächter, der sie mitzählte, meldete jede Formatierung als
+ * kennungslos. Als Aufstellung mit `Record<string, …>` sähe der Compiler dieses `undefined`
+ * nicht, und der nötige Wächter läse sich wie ein überflüssiger.
+ */
+export function markupIdentityAttributeOf(
+  markName: string,
+): MarkupIdentityAttribute | undefined {
+  return markupIdentityAttributes[markName as keyof typeof markupIdentityAttributes]
 }
 
 /** Die Marken, die einen Vorschlag oder einen Thread-Anker ausmachen. */
@@ -55,7 +68,7 @@ export function markupIdentitiesOf(
   identityAttribute: MarkupIdentityAttribute,
 ): string[] {
   return node.marks
-    .filter((mark) => markupIdentityAttributes[mark.type.name] === identityAttribute)
+    .filter((mark) => markupIdentityAttributeOf(mark.type.name) === identityAttribute)
     .map((mark) => mark.attrs[identityAttribute])
     .filter((identity): identity is string => typeof identity === 'string')
 }

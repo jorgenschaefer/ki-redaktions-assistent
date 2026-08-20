@@ -6,7 +6,7 @@ import type { Node as ProseMirrorNode } from '@tiptap/pm/model'
 import { Transform } from '@tiptap/pm/transform'
 import { editorSchema } from '@/editor/extensions'
 import type { EditorDocument } from '@/editor/document'
-import { blockTypeChangeOf, markupIdentityAttributes } from '@/suggestions/suggestion-markup'
+import { blockTypeChangeOf, markupIdentityAttributeOf } from '@/suggestions/suggestion-markup'
 import type { MarkupIdentityAttribute } from '@/suggestions/suggestion-markup'
 import { findBlockTypeChangeRanges, findMarkupRanges } from '@/suggestions/suggestion-range'
 import type { Thread } from '@/threads/thread'
@@ -77,7 +77,7 @@ function withoutMarkupOf(
     }
 
     for (const mark of node.marks) {
-      const attribute = markupIdentityAttributes[mark.type.name]
+      const attribute = markupIdentityAttributeOf(mark.type.name)
       if (attribute && strippedIdentity(mark.attrs[attribute], stripped[attribute])) {
         transform.removeMark(position, position + node.nodeSize, mark)
       }

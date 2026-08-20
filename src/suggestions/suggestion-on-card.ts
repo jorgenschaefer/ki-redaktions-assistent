@@ -53,7 +53,11 @@ export function suggestionsOnCard(
     if (status !== 'pending') return { id, reason, change: decision, state: status }
     if (!doc || !states) return { id, reason, change: null, state: 'not-ready' }
 
-    const state = states.get(id) ?? 'markup-gone'
+    // `suggestionStates` antwortet auf **jede** gefragte Kennung; fehlt eine, stimmt die
+    // Annahme darüber nicht mehr. Ein stiller Rückfall auf „Textstelle gelöscht" sagte dem
+    // Redakteur dann etwas über seinen Text, was nicht stimmt.
+    const state = states.get(id)
+    if (!state) throw new Error(`Kein Zustand für den offenen Vorschlag ${id}.`)
 
     return {
       id,

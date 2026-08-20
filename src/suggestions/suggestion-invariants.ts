@@ -11,7 +11,11 @@
  */
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model'
 import { findMarkupRanges, type DocumentRange } from './suggestion-range'
-import { blockTypeChangeOf, markupIdentitiesOf, markupIdentityAttributes } from './suggestion-markup'
+import {
+  blockTypeChangeOf,
+  markupIdentitiesOf,
+  markupIdentityAttributeOf,
+} from './suggestion-markup'
 
 export function findSuggestionInvariantViolations(doc: ProseMirrorNode): string[] {
   const blocks = blocksBySuggestion(doc)
@@ -93,7 +97,7 @@ function findIncompleteMarkup(doc: ProseMirrorNode): string[] {
     }
 
     for (const mark of node.marks) {
-      const attribute = markupIdentityAttributes[mark.type.name]
+      const attribute = markupIdentityAttributeOf(mark.type.name)
       if (attribute && !mark.attrs[attribute]) {
         violations.push(`Position ${position}: ${mark.type.name} ohne ${attribute}.`)
       }

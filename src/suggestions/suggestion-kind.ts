@@ -3,9 +3,15 @@
  * Dokument gelesen: sie ist das, was zu entscheiden ansteht, und das steht im Dokument.
  */
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model'
+import type { DecisionSnapshot } from './suggestion'
 import { suggestionSnapshot } from './suggestion-snapshot'
 
-export type SuggestionKind = 'insert' | 'delete' | 'replace' | 'setBlockType'
+/**
+ * Dieselben Arten, die der Protokollschnappschuss unterscheidet — abgeleitet und nicht
+ * abgeschrieben: eine Art, die dort dazukäme, muss hier einen Namen bekommen, und der
+ * Compiler fragt danach.
+ */
+export type SuggestionKind = DecisionSnapshot['kind']
 
 /** Wie eine Art heißt, wo sie auf der Karte steht. */
 export const suggestionKindLabels: Record<SuggestionKind, string> = {
