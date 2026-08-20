@@ -99,6 +99,19 @@ describe('Werkzeugleiste des Editors', () => {
     expect(onComment).toHaveBeenCalled()
   })
 
+  /**
+   * Die freigegebene Auswahl schweigt, wie die leere auch: ein Streifen neben einer
+   * Schaltfläche, die offen steht, widerspräche ihr. Er stünde unter jeder gewöhnlichen
+   * Auswahl, rückte die Lesespalte bei jedem Zug um eine Zeile und sagte sich über
+   * `role="status"` jedes Mal an.
+   */
+  it('sagt bei einer kommentierbaren Auswahl nichts', () => {
+    renderToolbar()
+
+    expect(screen.getByRole('button', { name: 'Kommentieren' })).toBeEnabled()
+    expect(screen.queryByRole('status')).not.toBeInTheDocument()
+  })
+
   /** Ohne Auswahl gäbe es keine Stelle, an der ein Thread hinge — die Aktion steht still. */
   it('bietet das Kommentieren ohne Auswahl nicht an', () => {
     const editor = renderToolbar()
