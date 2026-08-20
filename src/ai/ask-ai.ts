@@ -45,9 +45,14 @@ export async function askAiInThread(
 
   try {
     return { ok: true, answer: await askModelForChanges(model, context.context, signal) }
-  } catch {
+  } catch (failure) {
     // Ein Fehlschlag, eine Zeitüberschreitung und eine unlesbare Antwort sind dasselbe
     // Ereignis für den Redakteur: es ist nichts entstanden, und nichts hat sich geändert.
+    // Wer den Dienst betreibt, braucht dagegen den Unterschied — ein abgelehnter Schlüssel
+    // sieht sonst aus wie ein stummes Modell, und beide Male steht im Zugriffsprotokoll
+    // nichts als ein POST mit Status 200.
+    console.error('Der Modellaufruf ist gescheitert:', failure)
+
     return { ok: false, reason: 'failed' }
   }
 }

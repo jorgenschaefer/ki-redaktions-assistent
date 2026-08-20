@@ -48,7 +48,12 @@ function readWithEditorSchema(document: EditorDocument): EditorDocument | null {
     if (node.type !== editorSchema.topNodeType) return null
 
     return node.toJSON()
-  } catch {
+  } catch (rejection) {
+    // Der Aufrufer erfährt nur, *dass* es nicht passt — das genügt ihm. Der Grund gehört
+    // trotzdem gesagt: er steht nirgends sonst, und die Server Action antwortet auch im
+    // Fehlschlag mit Status 200.
+    console.error('Dokument passt nicht zum Editor-Schema:', rejection)
+
     return null
   }
 }

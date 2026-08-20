@@ -1,11 +1,13 @@
 import { readFile } from 'node:fs/promises'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   conformingEditorDocumentSchema,
   createEmptyDocument,
   transferableDocument,
 } from './document'
 import { editorSchema } from './extensions'
+
+afterEach(() => vi.restoreAllMocks())
 
 describe('leeres Dokument', () => {
   it('ist unter dem geteilten Schema gültig und enthält keinen Text', () => {
@@ -98,6 +100,19 @@ describe('Dokument auf dem Schreibweg', () => {
     expect(parsed).toEqual(editorSchema.nodeFromJSON(raw).toJSON())
     expect(JSON.stringify(parsed)).not.toContain('unbekannt')
     expect(JSON.stringify(parsed)).not.toContain('extra')
+  })
+
+  /**
+   * Die Prüfung sagt nur, *dass* das Dokument nicht passt — der Grund steckt in dem, was
+   * ProseMirror wirft, und ohne diese Zeile verschwindet er im Fang. Am Aufrufer kommt
+   * schlicht `{ ok: false }` an, und im Zugriffsprotokoll steht ein POST mit Status 200.
+   */
+  it('schreibt den Grund ins Protokoll, statt ihn zu verschlucken', () => {
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {})
+
+    conformingEditorDocumentSchema.safeParse({ type: 'doc', content: [{ type: 'blockquote' }] })
+
+    expect(logged.mock.calls.flat().join(' ')).toContain('blockquote')
   })
 
   it('weist zurück, was gar kein Dokument ist', () => {

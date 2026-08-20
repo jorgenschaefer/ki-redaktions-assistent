@@ -1,10 +1,12 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import '@/db/test-database'
 import { prisma } from '@/db/prisma'
 import { createDraftRecord, saveDraftRecord } from '@/drafts/draft-storage'
 import type { Thread } from '@/threads/thread'
 import { askAiInThread } from './ask-ai'
 import { modelAnswering, modelFailingWith, modelHangingUntilAborted } from './test-models'
+
+afterEach(() => vi.restoreAllMocks())
 
 /**
  * Ein Dokument mit einer offenen Einfügung im Anker: was das Modell sieht, ist der
@@ -211,6 +213,20 @@ describe('Ein gescheiterter Modellaufruf', () => {
       ok: false,
       reason: 'failed',
     })
+  })
+
+  /**
+   * Der Redakteur bekommt einen Satz, der ihm nichts zu tun gibt — mehr wäre ihm auch nicht
+   * geholfen. Wer den Dienst betreibt, braucht dagegen den Grund, und ohne diese Zeile
+   * verschwindet er im Fang: im Zugriffsprotokoll steht dann nur ein POST mit Status 200.
+   */
+  it('schreibt den Grund ins Protokoll, statt ihn zu verschlucken', async () => {
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const draftId = await draftWithThreads(askedThread)
+
+    await askAiInThread({ draftId, threadId: 't1' }, failingModel)
+
+    expect(logged.mock.calls.flat().join(' ')).toContain('Netz weg')
   })
 
   it('meldet eine schemawidrige Antwort als Fehlschlag', async () => {
