@@ -343,6 +343,21 @@ describe('Endpunkt „Draft speichern“', () => {
       { doc: writtenDocument, threads: [] },
       { id: draft.id, doc: writtenDocument },
       { id: draft.id, doc: writtenDocument, threads: [{ id: 't1', quotedText: 'Baum' }] },
+      // Ein Wortlaut aus Leerraum ist keiner: `canAnchorThread` lässt so einen Thread gar
+      // nicht erst entstehen, und die Karte stünde ohne Kopf da.
+      {
+        id: draft.id,
+        doc: writtenDocument,
+        threads: [
+          {
+            id: 't1',
+            quotedText: '   ',
+            createdAt: new Date('2026-08-19T10:00:00Z'),
+            messages: [],
+            suggestions: [],
+          },
+        ],
+      },
       {
         id: draft.id,
         doc: writtenDocument,

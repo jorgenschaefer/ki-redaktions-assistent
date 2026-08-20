@@ -25,7 +25,12 @@ export const messageSchema = z.object({
 
 export const threadSchema = z.object({
   id: identitySchema,
-  quotedText: z.string(),
+  /**
+   * Nie leer: `canAnchorThread` gibt es allein dafür, dass kein Thread ohne festgeschriebenen
+   * Wortlaut entsteht — die Karte stünde sonst ohne Kopf da und trüge keinen zugänglichen
+   * Namen. Was das Kommando verweigert, nimmt die Grenze auch nicht an.
+   */
+  quotedText: z.string().trim().min(1),
   createdAt: z.coerce.date(),
   messages: z.array(messageSchema),
   suggestions: z.array(suggestionSchema),
