@@ -167,7 +167,7 @@ Speicheroperation selbst gibt es bereits.
 
 ### Demo-Modus als lauffähiger Betriebsmodus
 
-**Problem:** Ohne API-Key sieht man nur die mitgelieferten Demo-Vorschläge; neue Anfragen sind gesperrt. Ein Prüfer ohne Anthropic-Zugang erlebt den KI-Teil nie live.
+**Problem:** Ohne API-Key sieht man nur die mitgelieferten Demo-Vorschläge; neue Anfragen sind gesperrt. Ein Prüfer ohne OpenAI-Zugang erlebt den KI-Teil nie live.
 
 **Warum vertagt:** Bewusste Entscheidung gegen einen Demo-Modus — Ehrlichkeit über sofortige Vorführbarkeit, und ein stillschweigend eingesprungener Mock-Modus wäre schlimmer als eine klare Fehlermeldung. Der Fake-Provider existiert bereits für die Tests; ihn zum Produktmodus zu erheben wäre wenig Arbeit, falls die Abwägung anders ausfallen soll.
 

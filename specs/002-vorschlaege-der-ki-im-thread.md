@@ -133,7 +133,7 @@ richtig und stellt unter der Abgabefrist das bewertete Merkmal hinten an.
   hat, bleibt ihm erhalten. _Verifiziert durch Test je Fall mit gefälschtem
   Modell: keine Nachricht, keine Zeile, keine Auszeichnung geschrieben, und ein
   während des Aufrufs getipptes Zeichen steht danach noch da._
-- **C-13** WHILE kein `ANTHROPIC_API_KEY` gesetzt ist, shall die Anwendung
+- **C-13** WHILE kein `OPENAI_API_KEY` gesetzt ist, shall die Anwendung
   vollständig bedienbar bleiben und allein die KI-Aktion als nicht eingerichtet
   melden. _Verifiziert durch Test mit leerer Umgebung und durch die
   Clean-Clone-Prüfung._
@@ -581,8 +581,8 @@ Newsreader für den Fließtext, Instrument Sans für die Oberfläche, der Entwur
 - **`type` auf der Leitung ist nicht `Vorschlagsart`.** Die Antwortform braucht
   einen Unterscheider, weil eine Blockart-Änderung sich nicht als Zitat und Ersatz
   ausdrücken lässt; der entstandene Vorschlag heißt weiterhin nach seinen Marken.
-- **Modell und Schlüssel** über das Vercel AI SDK (ADR-0001), `claude-opus-5` als
-  Vorgabe, `AI_MODEL` überschreibt, `ANTHROPIC_API_KEY` aus `.env.local`
+- **Modell und Schlüssel** über das Vercel AI SDK (ADR-0001), `gpt-5` als
+  Vorgabe, `AI_MODEL` überschreibt, `OPENAI_API_KEY` aus `.env.local`
   (C-13, C-14).
 - **Die Server Action ruft das Modell und schreibt nichts.** Sie gibt die am Rand
   validierten Änderungsanweisungen und den Antworttext zurück; **der Browser**
