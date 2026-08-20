@@ -20,9 +20,16 @@ type CommentDialogProps = {
 export function CommentDialog({ open, onOpenChange, onComment }: CommentDialogProps) {
   const [body, setBody] = useState('')
 
+  /**
+   * Eine Regel für beides: die Schaltfläche sagt vorher, dass ein leerer Kommentar nicht
+   * geht, und das Absenden misst dieselbe Regel noch einmal. Zwei Fassungen wichen
+   * voneinander ab, und dann entstünde ein Thread, dessen Nachricht der Server abweist.
+   */
+  const canComment = body.trim() !== ''
+
   function comment(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (!body.trim()) return
+    if (!canComment) return
 
     onComment(body.trim())
     setBody('')
@@ -47,7 +54,7 @@ export function CommentDialog({ open, onOpenChange, onComment }: CommentDialogPr
         />
         <div className="flex justify-end gap-2">
           <Button onClick={() => onOpenChange(false)}>Abbrechen</Button>
-          <Button type="submit" variant="primary" disabled={!body.trim()}>
+          <Button type="submit" variant="primary" disabled={!canComment}>
             Kommentieren
           </Button>
         </div>
