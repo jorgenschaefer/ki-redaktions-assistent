@@ -45,6 +45,17 @@ export function configuredAiModel(): LanguageModel {
   return openai(aiModelName())
 }
 
+/**
+ * Der kleinste Denkaufwand, den das Modell kennt. Die Vorgabe von `gpt-5` ist ein Vielfaches
+ * davon, und der Unterschied ist am Bildschirm zu spüren: derselbe Aufruf gegen denselben
+ * Draft brauchte gemessen 45 Sekunden statt 3,5 — bei gleich vielen Anweisungen.
+ *
+ * Das ist keine Sparmaßnahme, sondern die Art der Aufgabe. Der Vorschlagsweg ist eine
+ * Rückfrage im Gespräch: der Redakteur wartet, die Karte steht, und die Regeln stehen dem
+ * Modell bereits ausformuliert vor Augen. Zu suchen gibt es nichts.
+ */
+const aiReasoningOptions = { openai: { reasoningEffort: 'minimal' } } as const
+
 export async function askModelForChanges(
   model: LanguageModel,
   context: AiContext,
@@ -55,6 +66,7 @@ export async function askModelForChanges(
     output: Output.object({ schema: aiAnswerSchema }),
     system: aiInstructions,
     prompt: aiPrompt(context),
+    providerOptions: aiReasoningOptions,
     abortSignal: signal,
   })
 

@@ -36,6 +36,21 @@ describe('Der Modellaufruf', () => {
     expect(JSON.stringify(model.doGenerateCalls[0].prompt)).toContain('Parkbetreiber')
   })
 
+  /**
+   * Der Vorschlagsweg ist eine Rückfrage im Gespräch, keine Recherche: der Redakteur wartet
+   * am Bildschirm, während die Karte steht. Mit dem vorgegebenen Aufwand von `gpt-5` dauert
+   * derselbe Aufruf gemessene 45 Sekunden statt 3,5 — bei gleich vielen Anweisungen.
+   */
+  it('fragt mit dem kleinsten Denkaufwand', async () => {
+    const model = modelAnswering(usableAnswer)
+
+    await askModelForChanges(model, context)
+
+    expect(model.doGenerateCalls[0].providerOptions).toEqual({
+      openai: { reasoningEffort: 'minimal' },
+    })
+  })
+
   /** Eine Antwort, die dem Schema nicht genügt, ist ein Fehlschlag und schreibt nichts. */
   it('scheitert an einer schemawidrigen Antwort', async () => {
     const model = modelAnswering(JSON.stringify({ reply: 'Ja.', instructions: [{ type: 'rewrite' }] }))
