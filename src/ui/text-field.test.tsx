@@ -23,9 +23,4 @@ describe('Eingabefeld', () => {
     expect(screen.getByLabelText('Titel')).toBeValid()
   })
 
-  it('übernimmt eine vom Aufrufer gesetzte Kennung für Beschriftung und Feld', () => {
-    render(<TextField label="Titel" id="draft-title" />)
-
-    expect(screen.getByLabelText('Titel')).toHaveAttribute('id', 'draft-title')
-  })
 })

@@ -7,7 +7,7 @@ type DialogProps = {
   open: boolean
   onOpenChange: (open: boolean) => void
   title: string
-  description?: string
+  description: string
   children: ReactNode
 }
 
@@ -26,11 +26,9 @@ export function Dialog({ open, onOpenChange, title, description, children }: Dia
           <DialogPrimitive.Title className="font-serif text-lg font-semibold tracking-tight">
             {title}
           </DialogPrimitive.Title>
-          {description ? (
-            <DialogPrimitive.Description className="text-ink-soft mt-1.5 text-note">
-              {description}
-            </DialogPrimitive.Description>
-          ) : null}
+          <DialogPrimitive.Description className="text-ink-soft mt-1.5 text-note">
+            {description}
+          </DialogPrimitive.Description>
           <div className="mt-4">{children}</div>
         </DialogPrimitive.Content>
       </DialogPrimitive.Portal>

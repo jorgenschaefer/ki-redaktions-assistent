@@ -4,14 +4,14 @@ import type { InputHTMLAttributes } from 'react'
 import { useId } from 'react'
 import { cn } from './cn'
 
-type TextFieldProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'className'> & {
+type TextFieldProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'className' | 'id'> & {
   label: string
   error?: string
 }
 
-export function TextField({ label, error, id, ...props }: TextFieldProps) {
-  const generatedId = useId()
-  const fieldId = id ?? generatedId
+/** Beschriftung, Feld und Meldung hängen über eine Kennung zusammen, die hier entsteht. */
+export function TextField({ label, error, ...props }: TextFieldProps) {
+  const fieldId = useId()
   const errorId = `${fieldId}-error`
 
   return (

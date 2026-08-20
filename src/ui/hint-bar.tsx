@@ -1,9 +1,13 @@
-import type { AriaRole, ReactNode } from 'react'
+import type { ReactNode } from 'react'
 
 type HintBarProps = {
   children: ReactNode
-  /** `status` sagt den Hinweis an. Wo viele Streifen zugleich stehen, ist das zu laut. */
-  role?: AriaRole
+  /**
+   * `status` sagt den Hinweis beiläufig an und ist der Regelfall — auch dort, wo viele
+   * Streifen zugleich stehen. `alert` unterbricht: das ist einer Antwort auf eine gerade
+   * getätigte Eingabe vorbehalten, wo der Redakteur auf die Meldung wartet.
+   */
+  role?: 'status' | 'alert'
 }
 
 /**

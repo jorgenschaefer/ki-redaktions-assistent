@@ -6,7 +6,7 @@ import { Dialog } from './dialog'
 describe('Dialog', () => {
   it('zeigt Titel und Inhalt, solange er offen ist', () => {
     render(
-      <Dialog open onOpenChange={() => {}} title="Draft löschen">
+      <Dialog open onOpenChange={() => {}} title="Draft löschen" description="Der Draft und alle Threads darin.">
         <p>Das lässt sich nicht rückgängig machen.</p>
       </Dialog>,
     )
@@ -17,7 +17,7 @@ describe('Dialog', () => {
 
   it('zeigt nichts, solange er geschlossen ist', () => {
     render(
-      <Dialog open={false} onOpenChange={() => {}} title="Draft löschen">
+      <Dialog open={false} onOpenChange={() => {}} title="Draft löschen" description="Der Draft und alle Threads darin.">
         <p>Das lässt sich nicht rückgängig machen.</p>
       </Dialog>,
     )
@@ -28,7 +28,7 @@ describe('Dialog', () => {
   it('meldet den Abbruch per Escape an den Aufrufer', async () => {
     const onOpenChange = vi.fn()
     render(
-      <Dialog open onOpenChange={onOpenChange} title="Draft löschen">
+      <Dialog open onOpenChange={onOpenChange} title="Draft löschen" description="Der Draft und alle Threads darin.">
         <p>Das lässt sich nicht rückgängig machen.</p>
       </Dialog>,
     )

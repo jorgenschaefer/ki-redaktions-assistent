@@ -11,10 +11,14 @@ describe('Hinweisstreifen', () => {
     )
   })
 
-  it('lässt den Aufrufer die Rolle wählen, wo der Hinweis nicht angesagt werden soll', () => {
-    render(<HintBar role="note">Text geändert — Übernehmen ist gesperrt.</HintBar>)
+  /**
+   * Antwortet der Streifen auf eine gerade getätigte Eingabe, wartet der Redakteur auf ihn —
+   * dann darf er unterbrechen. Das ist der einzige Grund, die Rolle zu übersteuern.
+   */
+  it('lässt den Aufrufer den Hinweis unterbrechen lassen', () => {
+    render(<HintBar role="alert">Der Titel konnte nicht gespeichert werden.</HintBar>)
 
-    expect(screen.getByRole('note')).toBeInTheDocument()
+    expect(screen.getByRole('alert')).toBeInTheDocument()
     expect(screen.queryByRole('status')).not.toBeInTheDocument()
   })
 })
