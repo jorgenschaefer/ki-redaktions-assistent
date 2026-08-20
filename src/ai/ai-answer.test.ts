@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { z } from 'zod'
 import { aiAnswerSchema } from './ai-answer'
 
 const textInstruction = {
@@ -74,5 +75,20 @@ describe('Die Antwort des Modells', () => {
     const parsed = aiAnswerSchema.parse(answerWith({ ...textInstruction, suggestionId: 'fremd' }))
 
     expect(parsed.instructions[0]).not.toHaveProperty('suggestionId')
+  })
+})
+
+/**
+ * Das Schema geht als `response_format` an OpenAI, und dessen strenger Modus lässt nur eine
+ * Teilmenge von JSON Schema zu. Was er ablehnt, merkt man sonst erst am ersten echten Aufruf
+ * — die Suite bliebe grün, weil im Test ein gefälschtes Modell antwortet.
+ */
+describe('Die Antwortform als JSON Schema', () => {
+  const asJsonSchema = () => JSON.stringify(z.toJSONSchema(aiAnswerSchema))
+
+  /** `oneOf` ist im strengen Modus verboten; erlaubt ist allein `anyOf`. */
+  it('drückt die Auswahl der Anweisungsarten als `anyOf` aus', () => {
+    expect(asJsonSchema()).not.toContain('"oneOf"')
+    expect(asJsonSchema()).toContain('"anyOf"')
   })
 })

@@ -46,8 +46,12 @@ describe('Die Notizen zur Nutzung agentischer Werkzeuge', () => {
  * niemandem auf, bis sie öffentlich steht.
  */
 describe('Keine Geheimnisse im Repository', () => {
-  /** Der lange Schwanz gehört zur Gestalt: das Präfix allein steht auch in einer Anleitung. */
-  const keyShape = /sk-ant-[\w-]{20,}/
+  /**
+   * Der lange Schwanz gehört zur Gestalt: das Präfix allein steht auch in einer Anleitung.
+   * `sk-` und nicht `sk-proj-`, weil OpenAI mehrere Formen vergibt — persönliche Schlüssel,
+   * Projektschlüssel, Dienstkonten. Eine Form zu bewachen hieße, die anderen durchzulassen.
+   */
+  const keyShape = /sk-[\w-]{20,}/
 
   it('führt keine versionierte Datei mit der Gestalt eines API-Schlüssels', async () => {
     const versioned = (await git(['ls-files', '-z'])).split('\0').filter(Boolean)

@@ -17,7 +17,7 @@
     "check": "npm run typecheck && npm run lint && npm run test"
   },
   "dependencies": {
-    "@ai-sdk/anthropic": "^4.0.40",
+    "@ai-sdk/openai": "^4.0.44",
     "@prisma/adapter-libsql": "^7.9.1",
     "@prisma/client": "^7.9.1",
     "@tiptap/core": "^3.30.2",

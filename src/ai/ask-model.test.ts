@@ -65,27 +65,27 @@ describe('Der Modellaufruf', () => {
 
 describe('Die Einrichtung des Modells', () => {
   it('gilt ohne Schlüssel als nicht eingerichtet', () => {
-    vi.stubEnv('ANTHROPIC_API_KEY', '')
+    vi.stubEnv('OPENAI_API_KEY', '')
 
     expect(isAiConfigured()).toBe(false)
   })
 
   it('gilt mit Schlüssel als eingerichtet', () => {
-    vi.stubEnv('ANTHROPIC_API_KEY', 'sk-test')
+    vi.stubEnv('OPENAI_API_KEY', 'sk-test')
 
     expect(isAiConfigured()).toBe(true)
   })
 
-  it('nimmt claude-opus-5, solange nichts anderes dasteht', () => {
+  it('nimmt gpt-5, solange nichts anderes dasteht', () => {
     vi.stubEnv('AI_MODEL', '')
 
-    expect(aiModelName()).toBe('claude-opus-5')
+    expect(aiModelName()).toBe('gpt-5')
   })
 
   it('lässt sich über AI_MODEL übersteuern', () => {
-    vi.stubEnv('AI_MODEL', 'claude-haiku-4-5')
+    vi.stubEnv('AI_MODEL', 'gpt-5-mini')
 
-    expect(aiModelName()).toBe('claude-haiku-4-5')
+    expect(aiModelName()).toBe('gpt-5-mini')
   })
 })
 

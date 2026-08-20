@@ -10,20 +10,20 @@
  * hier steht der Schlüssel, und er gehört nie in ein Browser-Bündel.
  */
 import 'server-only'
-import { anthropic } from '@ai-sdk/anthropic'
+import { openai } from '@ai-sdk/openai'
 import { generateText, Output, type LanguageModel } from 'ai'
 import { aiAnswerSchema, type AiAnswer } from './ai-answer'
 import { aiInstructions, aiPrompt, type AiContext } from './ai-context'
 
 /** Die Vorgabe steht hier und nicht in der Umgebung: ein frischer Clone hat keine. */
-const defaultAiModelName = 'claude-opus-5'
+const defaultAiModelName = 'gpt-5'
 
 /**
  * Ohne Schlüssel wird gar nicht erst gefragt: die Schaltfläche sagt es, statt beim Drücken zu
  * scheitern. Die Anwendung bleibt im Übrigen vollständig bedienbar.
  */
 export function isAiConfigured(): boolean {
-  return Boolean(process.env.ANTHROPIC_API_KEY)
+  return Boolean(process.env.OPENAI_API_KEY)
 }
 
 /**
@@ -42,7 +42,7 @@ export function aiModelName(): string {
  * kommt und ein Modul, das ihn beim Laden läse, ohne ihn gar nicht erst importierbar wäre.
  */
 export function configuredAiModel(): LanguageModel {
-  return anthropic(aiModelName())
+  return openai(aiModelName())
 }
 
 export async function askModelForChanges(

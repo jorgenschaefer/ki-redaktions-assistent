@@ -16,8 +16,14 @@ const reasonSchema = z.string().trim().min(1)
  * Die Zuordnung zum Typ der Kommandos ist eine Zusage an den Übersetzer: weicht die Wireform
  * von dem ab, was `suggestChange` entgegennimmt, scheitert schon der Typecheck und nicht erst
  * der erste Modellaufruf.
+ *
+ * `union` und nicht `discriminatedUnion`, obwohl `type` genau der Unterscheider wäre: das
+ * Schema geht als `response_format` an OpenAI, und dessen strenger Modus lässt `oneOf` nicht
+ * zu — `discriminatedUnion` schreibt aber genau das, `union` dagegen das erlaubte `anyOf`.
+ * Geprüft wird dieselbe Menge von Anweisungen; allein die Fehlermeldung einer verworfenen
+ * Antwort nennt nicht mehr den Zweig, an dem es lag.
  */
-const changeInstructionSchema: z.ZodType<ChangeInstruction> = z.discriminatedUnion('type', [
+const changeInstructionSchema: z.ZodType<ChangeInstruction> = z.union([
   z.object({
     type: z.literal('text'),
     quote: z.string(),

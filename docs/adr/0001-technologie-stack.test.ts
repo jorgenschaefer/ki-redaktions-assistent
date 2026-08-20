@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest'
 describe('ADR-0001 über den Technologie-Stack', () => {
   it.each([
     { dependency: 'ai', named: /Vercel AI SDK v(\d+)/ },
-    { dependency: '@ai-sdk/anthropic', named: /`@ai-sdk\/anthropic` v(\d+)/ },
+    { dependency: '@ai-sdk/openai', named: /`@ai-sdk\/openai` v(\d+)/ },
   ])('nennt dieselbe Hauptversion von „$dependency“, die installiert ist', async ({
     dependency,
     named,

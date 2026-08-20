@@ -70,7 +70,7 @@ describe('„KI fragen“ an der Karte', () => {
     const button = screen.getByRole('button', { name: 'KI fragen' })
 
     expect(button).toBeDisabled()
-    expect(screen.getByText(/ANTHROPIC_API_KEY/)).toBeInTheDocument()
+    expect(screen.getByText(/OPENAI_API_KEY/)).toBeInTheDocument()
 
     await userEvent.click(button)
     expect(onAskAi).not.toHaveBeenCalled()

@@ -15,13 +15,13 @@ afterEach(() => vi.unstubAllEnvs())
 describe('Endpunkt „KI fragen“', () => {
   /** Die Nutzlast kommt aus dem Browser, auch wenn es keine Anmeldung gibt. */
   it('weist eine Nutzlast ohne Kennungen ab', async () => {
-    vi.stubEnv('ANTHROPIC_API_KEY', 'sk-test')
+    vi.stubEnv('OPENAI_API_KEY', 'sk-test')
 
     expect(await askAiInThreadAction({})).toEqual({ ok: false, reason: 'invalid' })
   })
 
   it('weist eine Nutzlast mit leerer Thread-Kennung ab', async () => {
-    vi.stubEnv('ANTHROPIC_API_KEY', 'sk-test')
+    vi.stubEnv('OPENAI_API_KEY', 'sk-test')
 
     expect(await askAiInThreadAction({ draftId: 'd1', threadId: '  ' })).toEqual({
       ok: false,
@@ -31,7 +31,7 @@ describe('Endpunkt „KI fragen“', () => {
 
   /** Ohne Schlüssel wird kein Aufruf versucht — auch nicht mit gültiger Nutzlast. */
   it('meldet ohne Schlüssel, dass nichts eingerichtet ist', async () => {
-    vi.stubEnv('ANTHROPIC_API_KEY', '')
+    vi.stubEnv('OPENAI_API_KEY', '')
 
     expect(await askAiInThreadAction({ draftId: 'd1', threadId: 't1' })).toEqual({
       ok: false,
@@ -45,7 +45,7 @@ describe('Endpunkt „KI fragen“', () => {
    * steht, dass der Endpunkt überhaupt eines mitgibt.
    */
   it('gibt dem Aufruf eine Frist mit', async () => {
-    vi.stubEnv('ANTHROPIC_API_KEY', 'sk-test')
+    vi.stubEnv('OPENAI_API_KEY', 'sk-test')
     vi.mocked(askAiInThread).mockResolvedValueOnce({ ok: false, reason: 'failed' })
 
     await askAiInThreadAction({ draftId: 'd1', threadId: 't1' })

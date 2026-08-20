@@ -98,13 +98,13 @@ describe('Editor-Seite eines Drafts', () => {
    * und allein „KI fragen“ meldet sich als nicht eingerichtet.
    */
   it('sagt der Arbeitsfläche mit leerer Umgebung, dass kein Schlüssel eingerichtet ist', async () => {
-    vi.stubEnv('ANTHROPIC_API_KEY', '')
+    vi.stubEnv('OPENAI_API_KEY', '')
     loadDraftMock.mockResolvedValue(threadedDraft())
 
     render(await DraftPage({ params: Promise.resolve({ id: 'draft-1' }) }))
 
     expect(screen.getByRole('button', { name: 'KI fragen' })).toBeDisabled()
-    expect(screen.getByText(/ANTHROPIC_API_KEY/)).toBeInTheDocument()
+    expect(screen.getByText(/OPENAI_API_KEY/)).toBeInTheDocument()
     // Bedienbar bleibt der Rest: Text, Werkzeugleiste, Antwortfeld und Löschen.
     expect(screen.getByLabelText('Dokument')).toHaveTextContent('Das Süd-Tor-Beet')
     expect(screen.getByRole('button', { name: 'Antworten' })).toBeEnabled()
@@ -112,7 +112,7 @@ describe('Editor-Seite eines Drafts', () => {
   })
 
   it('sagt der Arbeitsfläche mit Schlüssel, dass gefragt werden kann', async () => {
-    vi.stubEnv('ANTHROPIC_API_KEY', 'sk-test')
+    vi.stubEnv('OPENAI_API_KEY', 'sk-test')
     loadDraftMock.mockResolvedValue(threadedDraft())
 
     render(await DraftPage({ params: Promise.resolve({ id: 'draft-1' }) }))

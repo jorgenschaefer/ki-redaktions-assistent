@@ -26,7 +26,7 @@ export const askAiHints: Record<AskAiState, string | null> = {
   asking: null,
   'not-ready': null,
   failed: 'Die KI hat nicht geantwortet. Ihr Text ist unverändert.',
-  'not-configured': 'Kein Schlüssel eingerichtet — ANTHROPIC_API_KEY gehört in .env.local.',
+  'not-configured': 'Kein Schlüssel eingerichtet — OPENAI_API_KEY gehört in .env.local.',
   'without-anchor': null,
 }
 
