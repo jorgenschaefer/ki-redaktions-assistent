@@ -1,7 +1,9 @@
 import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Editor } from '@tiptap/core'
+import type { JSONContent } from '@tiptap/core'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { documentOf, inserted, paragraph, text } from '@/suggestions/test-documents'
 import { EditorToolbar } from './editor-toolbar'
 import { editorExtensions } from './extensions'
 
@@ -14,17 +16,31 @@ afterEach(() => {
   onComment.mockReset()
 })
 
-/** Ein Absatz, dessen Text vollständig ausgewählt ist — so wie vor jedem Griff zur Leiste. */
-function renderToolbar(): Editor {
+/** Ein Dokument, dessen Text vollständig ausgewählt ist — so wie vor jedem Griff zur Leiste. */
+function renderToolbar(content: string | JSONContent = '<p>Baumpflege</p>'): Editor {
   editor = new Editor({
     element: document.createElement('div'),
     extensions: editorExtensions,
-    content: '<p>Baumpflege</p>',
+    content,
   })
   editor.commands.selectAll()
   render(<EditorToolbar editor={editor} onComment={onComment} />)
 
   return editor
+}
+
+/**
+ * Ein Absatz, in dem ein offener Vorschlag ein Wort einfügt — und die Auswahl liegt **ganz**
+ * unter dieser Einfügung, so wie wenn der Redakteur das vorgeschlagene Wort markiert.
+ */
+function renderToolbarOnOpenInsertion() {
+  const editor = renderToolbar(
+    documentOf(paragraph(text('Baumpflege'), inserted(' zügig', 's1'))).toJSON(),
+  )
+
+  act(() => {
+    editor.commands.setTextSelection({ from: 11, to: 17 })
+  })
 }
 
 describe('Werkzeugleiste des Editors', () => {
@@ -92,6 +108,32 @@ describe('Werkzeugleiste des Editors', () => {
     })
 
     expect(screen.getByRole('button', { name: 'Kommentieren' })).toBeDisabled()
+    expect(screen.queryByRole('status')).not.toBeInTheDocument()
+  })
+
+  /**
+   * Text, der nur vorgeschlagen ist, war nie festgeschrieben: der Thread trüge einen leeren
+   * Wortlaut. Hier sieht der Redakteur eine Auswahl vor sich, deshalb sagt die Leiste auch,
+   * warum daran nichts geht — anders als bei der leeren Auswahl, die für sich spricht.
+   */
+  it('bietet das Kommentieren einer offenen Einfügung nicht an und sagt warum', () => {
+    renderToolbarOnOpenInsertion()
+
+    expect(screen.getByRole('button', { name: 'Kommentieren' })).toBeDisabled()
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Diese Auswahl hält keinen festgeschriebenen Text, über den sich reden ließe.',
+    )
+  })
+
+  /**
+   * Ein leerer Draft ist der gewöhnliche Anfang. „Alles markieren“ deckt dort nichts als zwei
+   * Blockgrenzen — eine Auswahl, in der kein festgeschriebenes Zeichen steht.
+   */
+  it('bietet das Kommentieren im leeren Draft nicht an', () => {
+    renderToolbar('<p></p><p></p>')
+
+    expect(screen.getByRole('button', { name: 'Kommentieren' })).toBeDisabled()
+    expect(screen.getByRole('status')).toHaveTextContent('keinen festgeschriebenen Text')
   })
 
   /**

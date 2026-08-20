@@ -1,7 +1,9 @@
 import { undo } from '@tiptap/pm/history'
 import type { EditorState } from '@tiptap/pm/state'
 import { describe, expect, it } from 'vitest'
+import { applyAiAnswer } from '@/ai/apply-ai-answer'
 import { createEditorState } from '@/editor/editor-state'
+import { findMarkupRanges, type DocumentRange } from '@/suggestions/suggestion-range'
 import { documentOf, inserted, paragraph, text } from '@/suggestions/test-documents'
 import { anchorThread, removeThreadAnchor } from './anchor-thread'
 
@@ -20,6 +22,32 @@ function undone(state: EditorState): EditorState {
   })
 
   return undoneState
+}
+
+/**
+ * Ein Absatz, in dem ein offener Vorschlag ein Wort einfügt, und die Spanne dieser Einfügung —
+ * genau das, was der Redakteur auswählt, wenn er das vorgeschlagene Wort markiert.
+ */
+function afterInsertingZuegig(): { state: EditorState; place: DocumentRange } {
+  const satz = 'Die Baumpflege kommt'
+  const applied = applyAiAnswer(
+    createEditorState(documentOf(paragraph(text(satz)))),
+    { id: 't1', markedPlace: { from: 1, to: 1 + satz.length } },
+    {
+      reply: 'Eine Kleinigkeit.',
+      instructions: [
+        {
+          type: 'text',
+          quote: 'Baumpflege kommt',
+          replacement: 'Baumpflege kommt zügig',
+          reason: 'Zügiger.',
+        },
+      ],
+    },
+  )
+  const [place] = [...findMarkupRanges(applied.state.doc, 'suggestionId').values()]
+
+  return { state: applied.state, place }
 }
 
 describe('Eine Textstelle verankern', () => {
@@ -71,6 +99,43 @@ describe('Eine Textstelle verankern', () => {
     const state = createEditorState(documentOf(paragraph(text('Das Süd-Tor-Beet'))))
 
     expect(() => anchorThread(state, { from: 5, to: 5 })).toThrow(RangeError)
+  })
+
+  /**
+   * Der Text einer offenen Einfügung stand nie im festgeschriebenen Text. Liegt die Auswahl
+   * **ganz** unter einer, bliebe als Wortlaut nichts übrig: die Karte stünde ohne Kopf da, und
+   * die markierte Stelle des Threads hielte kein Zeichen, in dem sich ein Zitat auflösen ließe.
+   *
+   * Der Zustand entsteht hier über dieselben Kommandos wie in der Oberfläche — von Hand
+   * gebaut belegte er nicht, dass die Anwendung ihn überhaupt erreicht.
+   */
+  it('verweigert eine Auswahl ganz unter einer offenen Einfügung', () => {
+    const { state, place } = afterInsertingZuegig()
+
+    expect(() => anchorThread(state, place)).toThrow(RangeError)
+  })
+
+  /**
+   * Eine Blockgrenze steht in der Projektion als Zeilenumbruch. Deckt eine Auswahl außer ihm
+   * nichts Festgeschriebenes, wäre der Wortlaut ein bloßer Umbruch: die Karte trüge einen
+   * Namen aus Leerraum, den die Vorlesehilfe verwirft, und aufzulösen wäre darin nichts.
+   */
+  it('verweigert eine Auswahl, die außer der Blockgrenze nichts Festgeschriebenes deckt', () => {
+    const state = createEditorState(
+      documentOf(
+        paragraph(text('Baumpflege'), inserted(' zügig', 's1')),
+        paragraph(text('Und weiter')),
+      ),
+    )
+
+    expect(() => anchorThread(state, { from: 13, to: 19 })).toThrow(RangeError)
+  })
+
+  /** Aus demselben Grund: ein Wortlaut aus lauter Leerzeichen ist keiner. */
+  it('verweigert eine Auswahl, deren Wortlaut nur aus Leerraum bestünde', () => {
+    const state = createEditorState(documentOf(paragraph(text('a '), inserted('neu', 's1'))))
+
+    expect(() => anchorThread(state, { from: 2, to: 6 })).toThrow(RangeError)
   })
 
   /**

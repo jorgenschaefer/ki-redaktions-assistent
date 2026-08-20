@@ -25,9 +25,9 @@ export function anchorThread(
   state: EditorState,
   place: DocumentRange,
 ): { transaction: Transaction; thread: AnchoredThread } {
-  // Eine leere Spanne trüge keine Marke: der Thread hätte von seinem ersten Augenblick an
-  // keine markierte Stelle, und niemand könnte sagen, wozu er gehört.
-  if (place.to <= place.from) throw new RangeError('Eine leere Auswahl lässt sich nicht verankern.')
+  if (!canAnchorThread(state, place)) {
+    throw new RangeError('Eine Auswahl ohne festgeschriebenen Text lässt sich nicht verankern.')
+  }
 
   const id = crypto.randomUUID()
   const anchor = state.schema.marks.threadAnchor.create({ threadId: id })
@@ -36,6 +36,23 @@ export function anchorThread(
   transaction.addMark(place.from, place.to, anchor)
 
   return { transaction, thread: { id, quotedText: committedText(state.doc, place) } }
+}
+
+/**
+ * Ob sich über dieser Spanne verankern lässt: nur wo festgeschriebener Text steht, über den
+ * sich reden ließe. Ohne ihn hätte der Thread nichts als einen leeren Wortlaut — die Karte
+ * stünde ohne Kopf da, und seine markierte Stelle hielte kein Zeichen, in dem ein Zitat
+ * aufginge. Darunter fallen die leere Auswahl, die Auswahl ganz unter einer offenen Einfügung
+ * und die, von der nach dem Weglassen des Eingefügten nichts als Leerraum bliebe.
+ *
+ * Gemessen wird ohne Leerraum, weil die Projektion an jede Blockgrenze einen Zeilenumbruch
+ * setzt: eine Auswahl, die außer der Grenze nichts Festgeschriebenes deckt, trüge sonst einen
+ * Wortlaut aus einem bloßen Umbruch — einen Namen, den die Vorlesehilfe wie keinen behandelt.
+ *
+ * Die Oberfläche fragt damit vorher, das Kommando misst dieselbe Regel und lehnt sonst ab.
+ */
+export function canAnchorThread(state: EditorState, place: DocumentRange): boolean {
+  return committedText(state.doc, place).trim() !== ''
 }
 
 /**
