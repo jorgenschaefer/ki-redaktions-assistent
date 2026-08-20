@@ -12,6 +12,7 @@ import { findSuggestionInvariantViolations } from './suggestion-invariants'
 import { findSuggestionKind } from './suggestion-kind'
 import {
   blockTypeChanged,
+  blockTypeChangedFromTo,
   blockTypeChangedOnHeading,
   bulletList,
   deleted,
@@ -143,6 +144,37 @@ describe('einen Vorschlag übernehmen', () => {
     expect(firstBlock(after)).toEqual({ type: 'heading', level: 2, change: null })
     expect(after.doc.textContent).toBe('Öffentliche Grünflächen')
     expect(findSuggestionKind(after.doc, 's1')).toBeNull()
+  })
+
+  /**
+   * Die Gegenrichtung. Das Modell darf jede der drei Blockarten vorschlagen, also auch
+   * „zurück auf Absatz" — und dieser Zweig der Zuordnung lief bis hierher ungeprüft.
+   */
+  it('setzt eine Überschrift zurück auf einen Absatz', () => {
+    const state = stateWith(
+      blockTypeChangedFromTo(
+        { suggestionId: 's1', from: 'heading2', to: 'paragraph' },
+        text('Öffentliche Grünflächen'),
+      ),
+    )
+
+    const after = decided(acceptSuggestion(state, 's1'), state)
+
+    expect(firstBlock(after)).toEqual({ type: 'paragraph', level: undefined, change: null })
+    expect(after.doc.textContent).toBe('Öffentliche Grünflächen')
+  })
+
+  it('setzt auch die zweite Überschriftsstufe', () => {
+    const state = stateWith(
+      blockTypeChangedFromTo(
+        { suggestionId: 's1', from: 'paragraph', to: 'heading3' },
+        text('Öffentliche Grünflächen'),
+      ),
+    )
+
+    const after = decided(acceptSuggestion(state, 's1'), state)
+
+    expect(firstBlock(after)).toEqual({ type: 'heading', level: 3, change: null })
   })
 
   it('hält Ausgangs- und Zielblockart eines setBlockType als Protokoll fest', () => {

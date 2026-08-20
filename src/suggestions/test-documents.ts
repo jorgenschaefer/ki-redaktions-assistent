@@ -6,6 +6,7 @@
  */
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model'
 import { editorSchema as schema } from '@/editor/extensions'
+import { blockNodeFor } from './block-kind'
 import type { BlockTypeChange } from './suggestion-markup'
 
 export function text(value: string): ProseMirrorNode {
@@ -67,6 +68,20 @@ export function blockTypeChangedOnHeading(
 
 function blockTypeChangeOf(suggestionId: string): BlockTypeChange {
   return { suggestionId, from: 'paragraph', to: 'heading2' }
+}
+
+/**
+ * Ein Blockart-Vorschlag mit frei gewählter Ausgangs- und Zielart. Der Block entsteht dabei
+ * über dieselbe Zuordnung, die auch das Übernehmen benutzt — ein von Hand gesetzter Knoten
+ * wiche von ihr ab, sobald eine Stufe dazukäme.
+ */
+export function blockTypeChangedFromTo(
+  change: BlockTypeChange,
+  ...content: ProseMirrorNode[]
+): ProseMirrorNode {
+  const { type, attrs } = blockNodeFor(schema, change.from)
+
+  return type.create({ ...attrs, blockTypeChange: change }, content)
 }
 
 export function bulletList(...items: ProseMirrorNode[]): ProseMirrorNode {
