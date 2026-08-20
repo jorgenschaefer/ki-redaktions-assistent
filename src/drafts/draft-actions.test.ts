@@ -274,6 +274,27 @@ describe('Endpunkt „Draft speichern“', () => {
    * Die Nutzlast kommt aus dem Browser, und die Spalte ist die einzige Positionsquelle der
    * offenen Vorschläge: was nicht zum Schema des Editors passt, darf gar nicht erst hinein.
    */
+  /**
+   * Der Redakteur bekommt „fehlgeschlagen", und mehr wäre ihm nicht geholfen. Wer den Dienst
+   * betreibt, stünde ohne diese Zeile vor nichts: eine Server Action antwortet auch im
+   * Fehlschlag mit Status 200. Das Dokument selbst gehört dabei nicht ins Protokoll.
+   */
+  it('schreibt den Grund einer abgewiesenen Nutzlast ins Protokoll, ohne das Dokument', async () => {
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const draft = await createExistingDraft()
+    const geheim = 'Vertraulicher Absatz des Redakteurs'
+
+    await saveDraftAction({
+      id: draft.id,
+      doc: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: geheim }] }] },
+      threads: [{ id: '', quotedText: 'Baum', createdAt: new Date(), messages: [], suggestions: [] }],
+    })
+
+    const written = logged.mock.calls.flat().map(String).join(' ')
+    expect(written).toContain('Speichern hat die Nutzlast abgewiesen')
+    expect(written).not.toContain(geheim)
+  })
+
   it('weist ein Dokument ab, das nicht zum Editor-Schema passt', async () => {
     const draft = await createExistingDraft()
 

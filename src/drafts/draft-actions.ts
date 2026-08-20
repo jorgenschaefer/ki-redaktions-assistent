@@ -7,6 +7,7 @@
  * Anmeldung — die Prüfpflicht besteht trotzdem, denn die Nutzlast kommt aus dem Browser.
  */
 import { revalidatePath } from 'next/cache'
+import type { ZodError } from 'zod'
 import { createDraft } from './create-draft'
 import { deleteDraftSchema, newDraftSchema, renameDraftSchema, toFieldErrors } from './draft'
 import { saveDraftSchema } from './save-draft'
@@ -55,7 +56,7 @@ export type SaveDraftResult = { ok: true } | { ok: false }
 
 export async function saveDraftAction(input: unknown): Promise<SaveDraftResult> {
   const parsed = saveDraftSchema.safeParse(input)
-  if (!parsed.success) return { ok: false }
+  if (!parsed.success) return rejected('Speichern', parsed.error)
 
   await saveDraftRecord(parsed.data)
 
@@ -72,7 +73,7 @@ export type DeleteDraftResult = { ok: true } | { ok: false }
 
 export async function deleteDraftAction(input: unknown): Promise<DeleteDraftResult> {
   const parsed = deleteDraftSchema.safeParse(input)
-  if (!parsed.success) return { ok: false }
+  if (!parsed.success) return rejected('Löschen', parsed.error)
 
   await deleteDraftRecord(parsed.data.id)
 
@@ -81,4 +82,21 @@ export async function deleteDraftAction(input: unknown): Promise<DeleteDraftResu
   revalidatePath(`/drafts/${parsed.data.id}`)
 
   return { ok: true }
+}
+
+/**
+ * Die beiden Endpunkte ohne Feldmeldung sagen dem Redakteur allein, *dass* es nicht ging —
+ * mehr wäre ihm auch nicht geholfen. Wer den Dienst betreibt, stünde damit vor nichts: eine
+ * Server Action antwortet auch im Fehlschlag mit Status 200, im Zugriffsprotokoll steht dann
+ * bloß ein POST. Dieselbe Überlegung wie beim Modellaufruf und beim Dokumentschema.
+ *
+ * Ins Protokoll geht, **woran** es lag, und nicht die Nutzlast: die ist das Dokument.
+ */
+function rejected(action: string, error: ZodError): { ok: false } {
+  const reasons = error.issues.map(
+    (issue) => `${issue.path.join('.') || '(Wurzel)'}: ${issue.message}`,
+  )
+  console.error(`${action} hat die Nutzlast abgewiesen:`, reasons.join('; '))
+
+  return { ok: false }
 }
