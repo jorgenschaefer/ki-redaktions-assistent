@@ -4,7 +4,7 @@ import { prisma } from '@/db/prisma'
 import type { NewDraft, RenameDraft } from './draft'
 import type { SaveDraft } from './save-draft'
 import { createEmptyDocument } from '@/editor/document'
-import type { Thread } from '@/threads/thread'
+import type { Message, Thread } from '@/threads/thread'
 import type { Suggestion } from '@/suggestions/suggestion'
 import {
   createDraftRecord,
@@ -68,6 +68,24 @@ const thread: Thread = {
       createdAt: new Date('2026-08-19T10:00:00Z'),
     },
   ],
+}
+
+/** Die Antwort der KI in diesem Thread — eine Nachricht, die noch nicht geschrieben ist. */
+const reply: Message = {
+  id: 'm2',
+  author: 'ki',
+  body: 'Kürzer geht auch.',
+  createdAt: new Date('2026-08-19T11:00:00Z'),
+}
+
+/**
+ * Ein Thread, an dem ein Speichervorgang scheitert: seine Nachricht trägt eine unbrauchbare
+ * Anlegezeit. Er steht in der Nutzlast **hinter** allem, was tatsächlich geschrieben wird.
+ */
+const withUnwritableMessage: Thread = {
+  ...thread,
+  id: 't3',
+  messages: [{ ...reply, id: 'm3', createdAt: new Date('kaputt') }],
 }
 
 /** Ein Draft, dessen Stand samt Thread schon in der Datenbank steht. */
@@ -428,12 +446,6 @@ describe('Dokument eines Drafts speichern', () => {
 
   it('hängt eine neue Nachricht an den Verlauf an', async () => {
     const created = await createExistingDraftWith(thread)
-    const reply = {
-      id: 'm2',
-      author: 'ki',
-      body: 'Kürzer geht auch.',
-      createdAt: new Date('2026-08-19T11:00:00Z'),
-    } as const
 
     await saveDraftRecord({
       id: created.id,
@@ -531,6 +543,55 @@ describe('Dokument eines Drafts speichern', () => {
     const reloaded = await getDraftById(created.id)
     expect(reloaded?.doc).toEqual(markedDocument)
     expect(reloaded?.threads).toEqual([thread])
+  })
+
+  /**
+   * Gezählt wird über die Tabellen und nicht über den zurückgelesenen Draft: eine Zeile, die
+   * den Fehlschlag überlebt, hängt an einem Thread, den es nicht mehr gibt, und fiele beim
+   * Lesen über den Draft nicht auf.
+   */
+  it('lässt bei einem Fehler in der Mitte weder Thread-Zeile noch Nachricht stehen', async () => {
+    const created = await createExistingDraftWith(thread)
+    // Eine **neue** Nachricht und eine **neue** Thread-Zeile: was schon dasteht, würde gar
+    // nicht erst angefasst, und der Test wäre so blind wie einer ganz ohne Nutzlast.
+    const withReply = { ...thread, messages: [...thread.messages, reply] }
+    const secondThread = { ...thread, id: 't2', messages: [] }
+
+    // Der Fehler kommt zuletzt: säße er weiter vorn, bliebe eine Nachrichtenschleife hinter
+    // der Transaktion unerreicht — und der Test sähe die verwaisten Zeilen nicht, die sie
+    // zurückließe.
+    await expect(
+      saveDraftRecord({
+        id: created.id,
+        doc: emptyDocument,
+        threads: [withReply, secondThread, withUnwritableMessage],
+      }),
+    ).rejects.toThrow()
+
+    expect(await prisma.thread.count()).toBe(1)
+    expect(await prisma.message.count()).toBe(1)
+  })
+
+  /**
+   * Auch das Löschen gehört in die Transaktion. Bliebe es nach einem Fehlschlag stehen, wäre
+   * ein Thread fort, dessen Anker im Dokument noch steht — und kein zweiter Versuch brächte
+   * ihn zurück, denn die Nutzlast, die ihn weggelassen hat, kennt ihn nicht mehr.
+   */
+  it('löscht bei einem Fehler in der Mitte keine weggelassene Thread-Zeile', async () => {
+    const created = await createExistingDraftWith(thread)
+    const dropped = { ...thread, id: 't0', messages: [] }
+    await saveDraftRecord({ id: created.id, doc: markedDocument, threads: [thread, dropped] })
+
+    // Die Nutzlast lässt `dropped` weg: ohne den Fehler wäre seine Zeile fort.
+    await expect(
+      saveDraftRecord({
+        id: created.id,
+        doc: emptyDocument,
+        threads: [thread, withUnwritableMessage],
+      }),
+    ).rejects.toThrow()
+
+    expect(await prisma.thread.count({ where: { id: dropped.id } })).toBe(1)
   })
 })
 
