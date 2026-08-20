@@ -10,6 +10,12 @@
  * Bereich ist der Block. Ihn zu teilen ließe den Vorschlag über der Hälfte seines Textes
  * stehen, ihn mit dem Nachbarn zu verschmelzen nähme ihm sein Attribut — und beim nächsten
  * Laden verschwände die offene Vorschlagszeile lautlos, ohne je entschieden worden zu sein.
+ *
+ * Abgelehnt wird allein das Teilen und das Verschmelzen, nicht jeder Weg zu diesem Ergebnis.
+ * Wer die Blockart von Hand setzt, nimmt dem Block sein Attribut ebenso — aber er tut es
+ * absichtlich, und eine selbst gewählte Blockart gilt sofort. Der Vorschlag darauf wird
+ * dadurch veraltet und ist nur noch verwerfbar; das ist ein vorgesehener Ausgang, kein
+ * lautloser.
  */
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model'
 import { Plugin, PluginKey } from '@tiptap/pm/state'
@@ -90,7 +96,9 @@ function breaksOpenSuggestion(transaction: Transaction, documentBefore: ProseMir
 
   return [...blockTypeChangesBefore].some(
     ([suggestionId, range]) =>
-      !blockTypeChangesAfter.has(suggestionId) && textSurvives(transaction, range),
+      !blockTypeChangesAfter.has(suggestionId) &&
+      textSurvives(transaction, range) &&
+      mergedWithNeighbour(transaction, documentBefore, range),
   )
 }
 
@@ -99,6 +107,46 @@ function splitsBlock(transaction: Transaction, range: DocumentRange): boolean {
   const { from, to } = mappedTightly(range, transaction.mapping)
 
   return blockStartOf(transaction.doc, from) !== blockStartOf(transaction.doc, to)
+}
+
+/**
+ * Das verschwundene Attribut allein sagt noch nicht, dass verschmolzen wurde: wer den Block
+ * von Hand umtypt, setzt ihn ebenso neu und nimmt ihm sein Attribut, lässt ihn dabei aber
+ * stehen, wo er stand. Eine Umtypung gilt sofort und macht den Vorschlag darauf veraltet,
+ * nicht unmöglich.
+ *
+ * Verschmolzen ist der Block, der nicht mehr für sich steht, und das auf zwei Weisen: sein
+ * Inhalt liegt danach in einem fremden Block — sein Anfang ist kein Blockanfang mehr —, oder
+ * ein leerer Nachbar ist in ihm aufgegangen. Der zweite Fall lässt Anfang und Inhalt genau
+ * dort, wo sie waren, und ist am Ergebnis allein nicht zu sehen; erkennbar ist er nur daran,
+ * dass ein Textblock weniger dasteht.
+ */
+function mergedWithNeighbour(
+  transaction: Transaction,
+  documentBefore: ProseMirrorNode,
+  range: DocumentRange,
+): boolean {
+  const { from } = mappedTightly(range, transaction.mapping)
+
+  return (
+    blockStartOf(transaction.doc, from) !== from ||
+    textblockCount(transaction.doc) < textblockCount(documentBefore)
+  )
+}
+
+/** Gezählt werden die Textblöcke selbst und nicht die Hüllen um sie: eine Aufzählung ist keiner. */
+function textblockCount(doc: ProseMirrorNode): number {
+  let count = 0
+
+  doc.descendants((node) => {
+    if (!node.isTextblock) return true
+
+    count += 1
+
+    return false
+  })
+
+  return count
 }
 
 /** Wer den Text wegwirft, wirft den Vorschlag darauf mit weg — das ist keine Teilung. */

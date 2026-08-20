@@ -41,8 +41,9 @@ export function blockTypeChanged(suggestionId: string, ...content: ProseMirrorNo
 
 /**
  * Derselbe Vorschlag an einer Überschrift 3: seine Ausgangsblockart steht nicht mehr da. Im
- * Editor entsteht dieser Stand nicht — dort lehnt der Umbruchschutz jede Umtypung ab, solange
- * der Vorschlag offen ist. Aus dem Speicher kommt er sehr wohl herein.
+ * Editor bleibt dieser Stand nicht stehen — wer den Block dort umtypt, darf das jederzeit,
+ * setzt ihn dabei aber neu und verliert sein Attribut. Aus dem Speicher kommt der Stand sehr
+ * wohl herein.
  */
 export function blockTypeChangedOnHeading(
   suggestionId: string,

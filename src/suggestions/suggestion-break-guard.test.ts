@@ -1,4 +1,5 @@
 import { joinBackward, splitBlock } from '@tiptap/pm/commands'
+import { Fragment, Slice } from '@tiptap/pm/model'
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model'
 import { EditorState, TextSelection } from '@tiptap/pm/state'
 import { describe, expect, it } from 'vitest'
@@ -6,6 +7,7 @@ import { createEditorState } from '@/editor/editor-state'
 import { editorSchema as schema } from '@/editor/extensions'
 import { findSuggestionInvariantViolations } from './suggestion-invariants'
 import { suggestionCommandMeta } from './suggestion-markup-guard'
+import { blockTypeChanged, documentOf, paragraph, text } from './test-documents'
 
 /**
  * „Vor [Baumpflege][Pflege] nach“: die Löschung von 5 bis 15, die Einfügung von 15 bis 21 —
@@ -146,6 +148,41 @@ describe('Bearbeitung am Block eines Blockart-Vorschlags', () => {
     joinBackward(withCursor, (transaction) => {
       merged = withCursor.apply(transaction)
     })
+
+    expect(merged.doc.toJSON()).toEqual(state.doc.toJSON())
+  })
+
+  /**
+   * Über die Blockgrenze hinweg ersetzt, stehen danach zwar wieder zwei Blöcke da, aber neu
+   * geschnittene: der Rest des Vorschlagstextes liegt in einem Block, der mit fremdem Inhalt
+   * anfängt. Auch das ist ein Verschmelzen mit dem Nachbarn, und die Blockzahl verrät es nicht.
+   */
+  it('lehnt das Ersetzen über die Blockgrenze hinweg ab', () => {
+    const state = createEditorState(
+      documentOf(paragraph(text('Vorher')), blockTypeChanged('s9', text('Baumpflege'))),
+    )
+    const pasted = new Slice(
+      Fragment.fromArray([paragraph(text('Eins')), paragraph(text('Zwei'))]),
+      1,
+      1,
+    )
+
+    const replaced = state.apply(state.tr.replace(4, 13, pasted))
+
+    expect(replaced.doc.toJSON()).toEqual(state.doc.toJSON())
+  })
+
+  /**
+   * Auch in einen leeren Nachbarn hinein verschmolzen, hat der Block sein Attribut verloren,
+   * während sein Text steht. Der Anfang des entstandenen Blocks verrät es nicht — er liegt
+   * dort, wo der leere Block anfing —, wohl aber, dass ein Block weniger dasteht.
+   */
+  it('lehnt das Verschmelzen in einen leeren Nachbarblock ab', () => {
+    const state = createEditorState(
+      documentOf(paragraph(), blockTypeChanged('s9', text('Baumpflege'))),
+    )
+
+    const merged = state.apply(state.tr.join(2))
 
     expect(merged.doc.toJSON()).toEqual(state.doc.toJSON())
   })
