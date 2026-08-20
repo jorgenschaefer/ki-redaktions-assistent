@@ -1,7 +1,9 @@
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model'
+import type { EditorState } from '@tiptap/pm/state'
 import { describe, expect, it } from 'vitest'
 import { createEditorState } from '@/editor/editor-state'
 import { committedText } from './committed-text'
+import { acceptSuggestion } from './decide-suggestion'
 import { findSuggestionInvariantViolations } from './suggestion-invariants'
 import { findSuggestionKind } from './suggestion-kind'
 import {
@@ -10,8 +12,10 @@ import {
   type SuggestChangeOutcome,
 } from './suggest-change'
 import {
+  anchored,
   blockTypeChanged,
   bold,
+  boldItalic,
   bulletList,
   deleted,
   documentOf,
@@ -194,6 +198,163 @@ describe('Textanweisung als Vorschlag', () => {
     expect(after.doc.textContent).toBe('Parkbetreiber müssen schnell liefern')
     expect(committedText(after.doc)).toBe(satz)
     expect(quotedTexts(after.doc, suggestion.id)).toEqual([])
+  })
+})
+
+/** Das Dokument, nachdem der Vorschlag übernommen wurde — der Stand, den der Redakteur behält. */
+function accepted(state: EditorState, suggestionId: string): ProseMirrorNode {
+  const outcome = acceptSuggestion(state, suggestionId)
+  if (!outcome.ok) throw new Error(`unerwartet abgelehnt: ${outcome.rejection}`)
+
+  return state.apply(outcome.transaction).doc
+}
+
+/** Die Textknoten eines Dokuments samt den Marken, die sie tragen. */
+function markedPieces(doc: ProseMirrorNode): { text: string; marks: string[] }[] {
+  const pieces: { text: string; marks: string[] }[] = []
+
+  doc.descendants((node) => {
+    if (!node.isText) return true
+    pieces.push({ text: node.text ?? '', marks: node.marks.map((mark) => mark.type.name) })
+
+    return false
+  })
+
+  return pieces
+}
+
+describe('Formatierung des ersetzten Textes', () => {
+  it('gibt dem Ersatz die Formatierung, die an seiner Stelle gilt', () => {
+    const state = stateWith(paragraph(text('Die '), bold('Baumpflege kommt'), text('.')))
+
+    const { state: after, suggestion } = created(
+      suggestChange(
+        state,
+        { type: 'text', quote: 'kommt', replacement: 'läuft', reason: 'Genauer.' },
+        { from: 1, to: 22 },
+      ),
+    )
+
+    expect(markedPieces(accepted(after, suggestion.id))).toEqual([
+      { text: 'Die ', marks: [] },
+      { text: 'Baumpflege läuft', marks: ['bold'] },
+      { text: '.', marks: [] },
+    ])
+  })
+
+  it('reißt ein formatiertes Wort auch von innen heraus nicht auf', () => {
+    const state = stateWith(paragraph(text('Die '), bold('Baumpflege'), text(' kommt.')))
+
+    const { state: after, suggestion } = created(
+      suggestChange(
+        state,
+        { type: 'text', quote: 'Baumpflege', replacement: 'Baummpflege', reason: 'Tippfehler.' },
+        { from: 1, to: 22 },
+      ),
+    )
+
+    expect(suggestion.kind).toBe('insert')
+    expect(markedPieces(accepted(after, suggestion.id))).toEqual([
+      { text: 'Die ', marks: [] },
+      { text: 'Baummpflege', marks: ['bold'] },
+      { text: ' kommt.', marks: [] },
+    ])
+  })
+
+  /**
+   * Über eine Formatgrenze hinweg hat das Zitat keine einheitliche Formatierung. Der Ersatz
+   * bekommt die an seiner Stelle — hier also die des Zitatendes, hinter dem er steht. Diese
+   * Regel ist gewählt und nicht abgeleitet; sie ist die einzige, die ohne einen zweiten Fall
+   * auskommt.
+   */
+  it('gibt dem Ersatz über eine Formatgrenze hinweg die Formatierung am Ende des Zitats', () => {
+    const state = stateWith(paragraph(text('Baum'), bold('pflege kommt'), text('.')))
+
+    const { state: after, suggestion } = created(
+      suggestChange(
+        state,
+        { type: 'text', quote: 'Baumpflege', replacement: 'Wässerung', reason: 'Genauer.' },
+        { from: 1, to: 18 },
+      ),
+    )
+
+    expect(markedPieces(accepted(after, suggestion.id))).toEqual([
+      { text: 'Wässerung kommt', marks: ['bold'] },
+      { text: '.', marks: [] },
+    ])
+  })
+
+  it('gibt auch einem vorangestellten Ersatz die Formatierung des Zitats', () => {
+    const state = stateWith(paragraph(text('Wir warten. '), bold('Baumpflege'), text(' kommt.')))
+
+    const { state: after, suggestion } = created(
+      suggestChange(
+        state,
+        { type: 'text', quote: 'Baumpflege', replacement: 'Die Baumpflege', reason: 'Artikel fehlt.' },
+        { from: 1, to: 30 },
+      ),
+    )
+
+    expect(suggestion.kind).toBe('insert')
+    expect(markedPieces(accepted(after, suggestion.id))).toEqual([
+      { text: 'Wir warten. ', marks: [] },
+      { text: 'Die Baumpflege', marks: ['bold'] },
+      { text: ' kommt.', marks: [] },
+    ])
+  })
+
+  it('nimmt die Formatierung nicht aus dem Text vor dem Zitat', () => {
+    const state = stateWith(paragraph(bold('Wichtig: '), text('Baumpflege kommt.')))
+
+    const { state: after, suggestion } = created(
+      suggestChange(
+        state,
+        { type: 'text', quote: 'Baumpflege', replacement: 'Die Baumpflege', reason: 'Artikel fehlt.' },
+        { from: 1, to: 27 },
+      ),
+    )
+
+    expect(markedPieces(accepted(after, suggestion.id))).toEqual([
+      { text: 'Wichtig: ', marks: ['bold'] },
+      { text: 'Die Baumpflege kommt.', marks: [] },
+    ])
+  })
+
+  it('übernimmt die ganze Formatierung der Stelle und nicht nur eine Marke', () => {
+    const state = stateWith(paragraph(text('Die '), boldItalic('Baumpflege kommt'), text('.')))
+
+    const { state: after, suggestion } = created(
+      suggestChange(
+        state,
+        { type: 'text', quote: 'kommt', replacement: 'läuft', reason: 'Genauer.' },
+        { from: 1, to: 22 },
+      ),
+    )
+
+    expect(markedPieces(accepted(after, suggestion.id))).toEqual([
+      { text: 'Die ', marks: [] },
+      { text: 'Baumpflege läuft', marks: ['bold', 'italic'] },
+      { text: '.', marks: [] },
+    ])
+  })
+
+  it('erbt die Ankermarke des Threads nicht, in dessen Stelle es ändert', () => {
+    const state = stateWith(paragraph(anchored(bold('Baumpflege kommt'), 't1'), text('.')))
+
+    const { state: after, suggestion } = created(
+      suggestChange(
+        state,
+        { type: 'text', quote: 'kommt', replacement: 'läuft', reason: 'Genauer.' },
+        { from: 1, to: 17 },
+      ),
+    )
+
+    expect(markedPieces(accepted(after, suggestion.id))).toEqual([
+      { text: 'Baumpflege ', marks: ['bold', 'threadAnchor'] },
+      { text: 'läuf', marks: ['bold'] },
+      { text: 't', marks: ['bold', 'threadAnchor'] },
+      { text: '.', marks: [] },
+    ])
   })
 })
 

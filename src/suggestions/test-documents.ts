@@ -16,6 +16,16 @@ export function bold(value: string): ProseMirrorNode {
   return schema.text(value, [schema.marks.bold.create()])
 }
 
+/** Fett **und** kursiv: die Formatierung eines Textstücks ist eine Menge, keine einzelne Marke. */
+export function boldItalic(value: string): ProseMirrorNode {
+  return schema.text(value, [schema.marks.bold.create(), schema.marks.italic.create()])
+}
+
+/** Dieselbe Textstelle in der markierten Stelle eines Threads. */
+export function anchored(node: ProseMirrorNode, threadId: string): ProseMirrorNode {
+  return node.mark([...node.marks, schema.marks.threadAnchor.create({ threadId })])
+}
+
 export function inserted(value: string, suggestionId: string): ProseMirrorNode {
   return schema.text(value, [schema.marks.insertion.create({ suggestionId })])
 }

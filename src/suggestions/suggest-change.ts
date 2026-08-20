@@ -8,12 +8,13 @@
  * der Aufrufer als Angabe — nicht als Wahrheitswert. Deshalb gibt es den neuen Zustand und
  * den entstandenen Vorschlag zurück und kommt ohne `EditorView` aus.
  */
-import type { Node as ProseMirrorNode } from '@tiptap/pm/model'
+import type { Mark, Node as ProseMirrorNode } from '@tiptap/pm/model'
 import type { EditorState, Transaction } from '@tiptap/pm/state'
 import { targetableBlockKindAt } from './block-kind'
 import { committedText, committedTextProjection } from './committed-text'
 import { findSuggestionKind, type SuggestionKind } from './suggestion-kind'
 import type { BlockKind } from './block-kind'
+import { markupMarkNames } from './suggestion-markup'
 import { suggestionCommandMeta } from './suggestion-markup-guard'
 import { findMarkupRanges, type DocumentRange } from './suggestion-range'
 
@@ -125,10 +126,16 @@ function suggestTextChange(
   const change = committedTextProjection(state.doc, quoted).rangeOf(deletion.at, deletion.length)
   if (overlapsOpenSuggestion(state.doc, change)) return rejected('overlaps-pending')
 
+  // Die Formatierung wird am unberührten Dokument abgelesen, bevor die Löschmarke steht: sie
+  // ist die des Zitats und nicht die der Auszeichnungen, die gleich darüberkommen.
+  const formatting = quotedFormattingAt(state.doc, quoted, change.to)
+
   const suggestionId = crypto.randomUUID()
   const transaction = suggestionTransaction(state)
   if (deletion.length > 0) markDeletion(transaction, change, suggestionId)
-  if (insertion.length > 0) markInsertion(transaction, change.to, insertion, suggestionId)
+  if (insertion.length > 0) {
+    markInsertion(transaction, change.to, insertion, suggestionId, formatting)
+  }
 
   return created(state, transaction, { suggestionId, markedPlace, reason: instruction.reason })
 }
@@ -234,16 +241,43 @@ function markDeletion(transaction: Transaction, range: DocumentRange, suggestion
   transaction.addMark(range.from, range.to, deletion)
 }
 
+/**
+ * Der Ersatz trägt die Formatierung des Textes, den er ersetzt. Ohne sie stünde er
+ * unformatiert daneben: aus einem fetten Wort würde beim Übernehmen ein halb fettes, und
+ * schon der Diff schlüge eine Formatänderung vor, die in keiner Anweisung steht —
+ * vorgeschlagen wird Text, keine Auszeichnung.
+ */
 function markInsertion(
   transaction: Transaction,
   at: number,
   insertion: string,
   suggestionId: string,
+  formatting: readonly Mark[],
 ) {
   const schema = transaction.doc.type.schema
-  const marked = schema.text(insertion, [schema.marks.insertion.create({ suggestionId })])
+  const insertionMark = schema.marks.insertion.create({ suggestionId })
 
-  transaction.insert(at, marked)
+  transaction.insert(at, schema.text(insertion, [...formatting, insertionMark]))
+}
+
+/**
+ * Die Formatierung des Zitats an der Stelle, an der der Ersatz steht: abgelesen am
+ * Zitatzeichen vor dieser Stelle, und bei einem Ersatz, der dem Zitat vorangeht, an seinem
+ * ersten. Aus dem Text **vor** dem Zitat darf sie nie kommen — der ändert sich nicht, und
+ * seine Auszeichnung wäre am Ersatz erfunden.
+ *
+ * Reicht das Zitat über eine Formatgrenze, gewinnt damit die Formatierung an seinem Ende.
+ * Eine Regel für zwei verschieden ausgezeichnete Hälften muss gewählt werden, und dies ist
+ * die einzige, die ohne einen zweiten Fall auskommt.
+ *
+ * Die Ankermarke des Threads bleibt draußen wie jede Auszeichnung dieses Moduls: sie gehört
+ * keinem Nachbarn, sondern dem Thread, in dessen markierter Stelle der Vorschlag entsteht.
+ */
+function quotedFormattingAt(doc: ProseMirrorNode, quoted: DocumentRange, at: number): Mark[] {
+  const quotedCharacter = at > quoted.from ? at - 1 : at
+  const marks = doc.nodeAt(quotedCharacter)?.marks ?? []
+
+  return marks.filter((mark) => !markupMarkNames.includes(mark.type.name))
 }
 
 /**
