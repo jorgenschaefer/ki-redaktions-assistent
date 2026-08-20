@@ -12,11 +12,16 @@ import { PrismaClient } from '@/generated/prisma/client'
 import { databaseUrl } from './database-url'
 
 /**
- * `DATABASE_URL` ist der Zugang der Tests, nicht ein Schalter für den Betrieb: die
- * Migrationen laufen über `prisma.config.ts` und folgen ihm nicht. Wer die Variable im
- * Betrieb setzt, zeigt auf eine Datenbank, die keine Migration je angefasst hat.
+ * Der Zugang der Tests zu ihrer Datenbank im Arbeitsspeicher, und sonst nichts — kein
+ * Schalter für den Betrieb: die Migrationen laufen über `prisma.config.ts` und folgen ihm
+ * nicht. Wer ihm im Betrieb folgte, öffnete eine Datenbank, die keine Migration je angefasst
+ * hat.
+ *
+ * Der Name ist bewusst nicht `DATABASE_URL`. Den schreiben `prisma init` und jede Anleitung
+ * in die `.env`, und die lädt Next von selbst — die Variable wäre also gesetzt, ohne dass es
+ * jemand für diese Anwendung gemeint hätte.
  */
-const activeDatabaseUrl = process.env.DATABASE_URL ?? databaseUrl
+const activeDatabaseUrl = process.env.TEST_DATABASE_URL ?? databaseUrl
 
 /**
  * Der Entwicklungsserver lädt Module bei jeder Änderung neu. Ohne diese Ablage entstünde

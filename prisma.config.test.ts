@@ -21,6 +21,21 @@ describe('Prisma-Konfiguration', () => {
    * vor. Wer dem folgt, nimmt einem frischen Clone die Voraussetzungslosigkeit — die
    * Zusicherung oben bliebe dabei erfüllt, solange die Variable ungesetzt ist.
    */
+  /**
+   * `DATABASE_URL` ist der Name, den `prisma init` und jede Anleitung in die `.env` schreiben
+   * — und Next lädt die `.env` von selbst. Hörte die Anwendung darauf, öffnete sie eine
+   * Datenbank, die keine Migration je angefasst hat, während `prisma migrate dev` weiter die
+   * richtige migriert und Vollzug meldet. Der Zugang der Tests trägt deshalb einen Namen, mit
+   * dem niemand sonst rechnet.
+   */
+  it('hört auf keine Umgebungsvariable, die auch ein anderer setzen würde', async () => {
+    for (const file of ['./prisma.config.ts', './src/db/database-url.ts', './src/db/prisma.ts']) {
+      const source = await readFile(new URL(file, import.meta.url), 'utf8')
+
+      expect(source).not.toMatch(/process\.env\.DATABASE_URL/)
+    }
+  })
+
   it('liest den Pfad aus keiner Umgebungsvariable', async () => {
     for (const file of ['./prisma.config.ts', './src/db/database-url.ts']) {
       const source = await readFile(new URL(file, import.meta.url), 'utf8')

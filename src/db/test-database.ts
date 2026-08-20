@@ -4,7 +4,7 @@ import { prisma } from './prisma'
 
 /**
  * Wer diese Datei importiert, bekommt für seine Testdatei eine eigene, bei jedem Test leere
- * Datenbank im Arbeitsspeicher (`DATABASE_URL` in `vitest.config.ts`). Ihre Tabellen entstehen
+ * Datenbank im Arbeitsspeicher (`TEST_DATABASE_URL` in `vitest.config.ts`). Ihre Tabellen entstehen
  * aus denselben Migrationen, die auch ein frischer Clone anwendet — ein zweites Schema für
  * Tests wiche sonst still vom echten ab.
  *

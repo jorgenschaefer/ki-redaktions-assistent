@@ -15,7 +15,7 @@ npx prisma db seed       # spielt den Demo-Draft samt Thread und offenen Vorschl
 npm run dev
 ```
 
-Die Datenbank ist eine Datei unter `prisma/dev.db`; ihr Pfad steht als eine Zeile in `src/db/database-url.ts`, aus der sowohl die Migrationen (`prisma.config.ts`) als auch die Anwendung lesen. Für den Start wird keine Umgebungsvariable gebraucht. `DATABASE_URL` überschreibt den Pfad **nur für die Anwendung** — das ist der Zugang der Tests zu ihrer Datenbank im Arbeitsspeicher, kein Schalter für den Betrieb: die Migrationen folgen ihm nicht. Der Entwicklungsserver läuft danach auf <http://localhost:3000>.
+Die Datenbank ist eine Datei unter `prisma/dev.db`; ihr Pfad steht als eine Zeile in `src/db/database-url.ts`, aus der sowohl die Migrationen (`prisma.config.ts`) als auch die Anwendung lesen. Für den Start wird keine Umgebungsvariable gebraucht. `TEST_DATABASE_URL` überschreibt den Pfad **nur für die Anwendung** — das ist der Zugang der Tests zu ihrer Datenbank im Arbeitsspeicher, kein Schalter für den Betrieb: die Migrationen folgen ihm nicht. Der geläufige Name `DATABASE_URL` wird bewusst nicht gelesen: den schreibt `prisma init` in die `.env`, die Next von selbst lädt, und die Anwendung öffnete dann eine nie migrierte Datenbank. Der Entwicklungsserver läuft danach auf <http://localhost:3000>.
 
 Alle Prüfungen auf einmal — Typen, Linter, Tests:
 

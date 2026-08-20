@@ -25,7 +25,7 @@ const ignored = ['**/node_modules/**', '**/dist/**', '.next/**', 'src/generated/
  * dieselbe Datenbank; die Trennung zwischen Testdateien macht Vitest, nicht die URL.
  * Festgehalten von `src/db/test-database.test.ts`, das ohne diesen Zusatz fällt.
  */
-const testDatabaseEnv = { DATABASE_URL: 'file::memory:?cache=shared' }
+const testDatabaseEnv = { TEST_DATABASE_URL: 'file::memory:?cache=shared' }
 
 export default defineConfig({
   test: {
