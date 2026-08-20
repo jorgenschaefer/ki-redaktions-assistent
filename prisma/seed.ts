@@ -1,14 +1,16 @@
-import { getSchema } from '@tiptap/core'
-import { editorExtensions } from '../src/editor/extensions'
-
 /**
- * Der Läufer leitet das Schema aus derselben Extension-Liste ab wie Editor und Server.
- * Die Demo-Inhalte entstehen daraus durch Aufruf der Vorschlagskommandos — nicht durch
- * handgeschriebenes JSON mit Marken, das ein inkonsistentes Dokument in einen frischen
- * Clone tragen würde, wo es niemand bemerkt.
+ * Der Seed-Läufer. Er läuft unter `tsx` in Node und deshalb ohne Browser — die Demo-Inhalte
+ * entstehen über dieselben Kommandos wie in der Anwendung, nicht aus geschriebenem JSON.
+ *
+ * Er wird über `npx prisma db seed` aufgerufen; `prisma migrate dev` führt in Prisma 7 keinen
+ * Seed mehr aus.
  */
-const schema = getSchema(editorExtensions)
+import { seedDemoDraft } from '../src/demo/demo-draft'
+
+const seeded = await seedDemoDraft()
 
 console.log(
-  `Schema mit ${Object.keys(schema.nodes).length} Knoten geladen — noch keine Demo-Inhalte hinterlegt.`,
+  seeded
+    ? 'Demo-Draft eingespielt — er steht auf der Startseite.'
+    : 'Demo-Draft steht schon da, nichts zu tun.',
 )

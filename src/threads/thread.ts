@@ -40,3 +40,11 @@ export type ThreadOnCard = Omit<Thread, 'suggestions'> & {
   anchored: boolean
   suggestions: SuggestionOnCard[]
 }
+
+/**
+ * Eine Nachricht, wie der Redakteur sie schreibt. Die Kennung entsteht hier und nicht in der
+ * Datenbank, weil die Nachricht in der Karte steht, bevor ein Speichervorgang sie kennt.
+ */
+export function writtenByRedakteur(body: string, createdAt = new Date()): Message {
+  return { id: crypto.randomUUID(), author: 'redakteur', body, createdAt }
+}

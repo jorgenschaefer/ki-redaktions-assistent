@@ -7,8 +7,13 @@ describe('Prisma-Konfiguration', () => {
     expect(config.datasource?.url).toBe('file:./prisma/dev.db')
   })
 
-  it('verdrahtet den Seed-Läufer', () => {
-    expect(config.migrations?.seed).toBe('tsx prisma/seed.ts')
+  /**
+   * Ohne die Bedingung `react-server` zieht der Seed über `src/db/prisma.ts` das Paket
+   * `server-only` in der Fassung, die beim Laden bedingungslos wirft — und kein Weg des Seeds
+   * zur Datenbank funktioniert.
+   */
+  it('verdrahtet den Seed-Läufer unter der Server-Bedingung', () => {
+    expect(config.migrations?.seed).toBe('tsx --conditions=react-server prisma/seed.ts')
   })
 
   /**

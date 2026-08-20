@@ -19,7 +19,7 @@ import type { Draft, DraftSaveState } from '@/drafts/draft'
 import { anchorThread } from '@/threads/anchor-thread'
 import { deleteThread as deleteThreadFromDocument } from '@/threads/delete-thread'
 import { findMarkedPlaces, threadsInDocumentOrder } from '@/threads/marked-place'
-import type { Message, Thread, ThreadOnCard } from '@/threads/thread'
+import { writtenByRedakteur, type Thread, type ThreadOnCard } from '@/threads/thread'
 import { editorExtensions } from './extensions'
 
 /**
@@ -423,11 +423,3 @@ export function useDraft(
 }
 
 const decidedStatuses = { accept: 'accepted', reject: 'rejected' } as const
-
-/**
- * Eine Nachricht, wie der Redakteur sie schreibt. Die Kennung entsteht im Browser, weil die
- * Nachricht dort schon in der Karte steht, bevor ein Speichervorgang sie kennt.
- */
-function writtenByRedakteur(body: string): Message {
-  return { id: crypto.randomUUID(), author: 'redakteur', body, createdAt: new Date() }
-}

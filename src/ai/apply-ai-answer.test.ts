@@ -61,6 +61,24 @@ describe('Eine Antwort der KI verarbeiten', () => {
   })
 
   /** Der Editor bekommt Transaktionen, keinen fertigen Zustand — beide führen zum selben Text. */
+  /**
+   * Die Zeilen werden nach ihrer Anlegezeit gelesen. Trügen alle Vorschläge einer Antwort
+   * dieselbe, entschiede die Kennung — und die Karte zeigte sie in zufälliger Reihenfolge.
+   */
+  it('legt die Vorschläge einer Antwort der Reihe nach an', () => {
+    const outcome = applied(
+      state,
+      answerWith(
+        { type: 'text', quote: 'müssen', replacement: 'sollen', reason: 'Höflicher.' },
+        { type: 'text', quote: 'liefern', replacement: 'liefern zügig', reason: 'Zügiger.' },
+      ),
+    )
+
+    const [first, second] = outcome.suggestions
+
+    expect(first.createdAt.getTime()).toBeLessThan(second.createdAt.getTime())
+  })
+
   it('führt mit seinen Transaktionen zu demselben Dokument', () => {
     const outcome = applied(
       state,

@@ -2,15 +2,16 @@
 
 Ein Werkzeug, um kurze deutschsprachige Content-Drafts zu Stadtgrün, Straßenbäumen, Parks und Gärten gemeinsam mit einer KI zu schreiben. Man schreibt selbst, markiert eine Stelle, sagt der KI was daran stört — und bekommt gezielte, begründete Änderungsvorschläge, die als Diff im Text sichtbar sind und einzeln angenommen oder verworfen werden.
 
-> **Status: im Bau.** Gerüst, Gestaltungssprache, Draft-Verwaltung und die Auszeichnungsmechanik der Vorschläge stehen und sind grün getestet. Editor, Threads und die KI entstehen gerade nach [Spec 002](specs/002-vorschlaege-der-ki-im-thread.md).
+> **Status: vorführbar.** Editor, Threads, Vorschläge und der KI-Aufruf stehen nach [Spec 002](specs/002-vorschlaege-der-ki-im-thread.md) und sind grün getestet. Ein mitgelieferter Demo-Draft zeigt den Kern ohne API-Key.
 
 ## Setup
 
 Vorausgesetzt ist Node.js 20.19 oder neuer. Sonst nichts — kein Docker, keine Datenbankinstallation, keine Umgebungsvariable:
 
 ```bash
-npm install
+npm install              # erzeugt dabei auch den Prisma-Client
 npx prisma migrate dev   # legt die SQLite-Datei an und führt die Migrationen aus
+npx prisma db seed       # spielt den Demo-Draft samt Thread und offenen Vorschlägen ein
 npm run dev
 ```
 
@@ -102,10 +103,26 @@ Die KI schreibt das Dokument nie neu. Sie schlägt einzelne, begründete Änderu
 
 ## Nutzung agentischer Coding-Tools
 
-_Wird mit der Implementierung ergänzt._ Festzuhalten sind mindestens: welche Werkzeuge in welchen Phasen eingesetzt wurden, wo ihre Vorschläge übernommen und wo sie verworfen wurden, und welche Entscheidungen gegen den ersten Vorschlag des Werkzeugs gefallen sind.
+Gebaut wurde durchgehend mit **Claude Code**, in einer festen Kette eigener Skills: `/discovery` schreibt die Spec im Gespräch, `/plan` zerlegt sie in Tickets, `/implement` baut je ein Ticket unbeaufsichtigt nach Test-first, `/critique` und `/trace` lesen das Ergebnis kalt gegen. Die Specs, ADRs und Tickets in diesem Repository sind das Arbeitsmaterial dieser Läufe; die Entscheidungsprotokolle stehen im `Record` jedes Tickets und in der Git-Historie.
 
-Drei Punkte gehören ohnehin hinein, weil sie den Verlauf geprägt haben:
+**Nach Phasen:**
 
-- **Kalt gegenlesende Prüfagenten haben sich in jedem einzelnen Durchlauf gelohnt.** Sieben Durchgänge gegen Spezifikationen, ADRs und Ticketsätze, jeder mit dem Auftrag, das Artefakt für kaputt zu halten und das zu beweisen — keiner kam leer zurück. Der Durchgang gegen die aktuelle Spec fand unter anderem, dass Rückgängig einen Vorschlag nicht wiederherstellen konnte und dass zwei Tastenanschläge die zentrale Korrektheitszusage aushebelten.
-- **Papierprüfung hat aber eine Obergrenze.** Vier Runden an einer einzigen Ableitungsregel, jede die Korrektur der vorherigen korrigierend. Ein Testlauf hätte mehrere dieser Fehler sofort gezeigt. Daraus folgt der Zuschnitt oben: erst die Mechanik bauen und testen, dann eine zweite Partei darauf loslassen.
-- **Der erste Vorschlag des Werkzeugs war mehrfach eine Eigenkonstruktion**, wo eine bekannte Oberfläche oder ein Framework-Primitiv das Problem bereits löste — Block-IDs mit Prüfsummen statt des Suggesting-Modus aus Google Docs, eine Positionstabelle statt ProseMirror-Marken. Beide Male war die bekannte Lösung sowohl einfacher als auch richtiger.
+| Phase | Werkzeug | Was es getan hat |
+|---|---|---|
+| Konzeption | Claude Opus, dialogisch (`/discovery`) | Spec 001 und die Abgabe-Spec 002, ADR-0001 bis ADR-0004. Der Mensch hat entschieden, das Werkzeug formuliert und die Folgen durchgerechnet. |
+| Prüfung der Papiere | Kalt gegenlesende Prüfagenten | Sieben Durchgänge gegen Specs, ADRs und Ticketsätze, jeder mit dem Auftrag, das Artefakt für kaputt zu halten. |
+| Zerlegung | `/plan` | Spec 002 in zwölf Tickets mit Abhängigkeiten, Preconditions und `Out of scope`. |
+| Bau | `/implement`, unbeaufsichtigt über Nacht | Ein Ticket je Lauf, RED-first, mit Ticket-eigener Qualitäts- und Codeprüfung vor jedem Commit. |
+| Abnahme | `/critique`, `/trace` | Prüfung des fertigen Standes gegen Spec und Konventionen. |
+
+**Wo die Vorschläge übernommen wurden.** Die Prüfagenten haben in **jedem einzelnen** Durchlauf etwas gefunden, das den Bau blockiert hätte. Übernommen wurden unter anderem: dass Rückgängig einen entschiedenen Vorschlag wiederherstellte, während seine Zeile entschieden blieb (daraus wurde C-20); dass zwei Tastenanschläge — Enter mitten in einen offenen Vorschlag — die zentrale Blockgrenzen-Invariante aushebelten (daraus wurde C-19); und in Ticket 09 ein echter Fehler, bei dem die Veralten-Erkennung einen Vorschlag am Wortlaut einer **fremden** Löschmarke maß, wenn zwei über demselben Text lagen.
+
+**Wo sie verworfen wurden.** Ein Befund wollte `@prisma/adapter-better-sqlite3` zurück, weil Prisma 7 einen Treiber-Adapter braucht — sachlich richtig, aber das Paket zieht eine native Übersetzung in `npm install` und hätte genau die voraussetzungslose Installation aus C-15 gefährdet; genommen wurde `@prisma/adapter-libsql` mit mitgelieferten Binärdateien. Ein anderer wollte Titel aus unsichtbaren Zeichen (`U+200B`) als leer behandeln — nicht übernommen, weil die Spec „leer oder nur Leerraum" sagt und `U+200B` beides nicht ist; eine eigene Zeichenklasse wäre eine Regel gewesen, die niemand aufgestellt hat. Ein dritter hielt ein `npm`-Override für überflüssig; nachgemessen, `npm audit` meldete ohne es drei hohe Befunde, also blieb es.
+
+**Was der Verlauf über das Werkzeug gezeigt hat:**
+
+- **Kalt gegenlesende Prüfagenten haben sich in jedem einzelnen Durchlauf gelohnt.** Keiner der sieben Durchgänge kam leer zurück, und die Befunde waren keine Kosmetik, sondern Korrektheitslücken in der zentralen Mechanik.
+- **Papierprüfung hat aber eine Obergrenze.** Vier Runden an einer einzigen Ableitungsregel, jede die Korrektur der vorherigen korrigierend. Ein Testlauf hätte mehrere dieser Fehler sofort gezeigt. Daraus folgt der Zuschnitt: erst die Mechanik bauen und testen, dann eine zweite Partei darauf loslassen.
+- **Der erste Vorschlag des Werkzeugs war mehrfach eine Eigenkonstruktion**, wo eine bekannte Oberfläche oder ein Framework-Primitiv das Problem bereits löste — Block-IDs mit Prüfsummen statt des Suggesting-Modus aus Google Docs, eine Positionstabelle statt ProseMirror-Marken. Beide Male war die bekannte Lösung sowohl einfacher als auch richtiger, und die Positionstabelle hatte vorher vier Prüfrunden mit jeweils neuen Fehlern gekostet.
+- **Unbeaufsichtigte Läufe brauchen harte Abbruchbedingungen.** `/implement` hält an, statt zu raten, wenn die Spec schweigt oder ein Ticket nicht mehr zum Code passt; jede getroffene Annahme steht im `Record` des Tickets. Ohne diese Regel wäre der Nachtlauf mit plausibel klingenden Erfindungen weitergelaufen, die niemand mehr auseinandergehalten hätte.
+- **Wo die Frist gegen die Sorgfalt stand, ist das protokolliert.** Die Tickets 11 und 12 sind bewusst ohne die zweite, inhaltliche Prüfrunde ausgeliefert; das steht in ihrem `Record` und nicht nur in diesem Absatz.

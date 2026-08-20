@@ -1,0 +1,79 @@
+import { execFile } from 'node:child_process'
+import { readFile } from 'node:fs/promises'
+import { fileURLToPath } from 'node:url'
+import { promisify } from 'node:util'
+import { describe, expect, it } from 'vitest'
+
+describe('Der Setupweg eines frischen Clones', () => {
+  /**
+   * `/src/generated` ist nicht versioniert, und weder `@prisma/client` noch `prisma migrate dev`
+   * erzeugen den Client von sich aus: ohne diesen Haken findet ein frischer Clone ihn nicht.
+   */
+  it('erzeugt den Prisma-Client beim Installieren', async () => {
+    const packageJson = JSON.parse(await projectFile('./package.json'))
+
+    expect(packageJson.scripts.postinstall).toBe('prisma generate')
+  })
+
+  /**
+   * Wer die Befehle nicht in der README findet, findet sie nirgends — es gibt keine zweite
+   * Anleitung, und `prisma migrate dev` spielt den Seed in Prisma 7 nicht mehr mit ein.
+   */
+  it.each(['npm install', 'npx prisma migrate dev', 'npx prisma db seed', 'npm run dev'])(
+    'nennt „%s“ in der README',
+    async (command) => {
+      expect(await projectFile('./README.md')).toContain(command)
+    },
+  )
+})
+
+describe('Die Notizen zur Nutzung agentischer Werkzeuge', () => {
+  /**
+   * Die Aufgabenstellung verlangt die Notizen zu den agentischen Werkzeugen als Liefergegenstand.
+   * Ein stehengebliebener Platzhalter erfüllt sie nicht — und fiele beim Abgeben niemandem auf.
+   */
+  it('trägt die Notizen zur Nutzung agentischer Werkzeuge aus, statt sie anzukündigen', async () => {
+    const readme = await projectFile('./README.md')
+
+    expect(readme).toContain('## Nutzung agentischer Coding-Tools')
+    expect(readme).not.toContain('Wird mit der Implementierung ergänzt')
+  })
+})
+
+/**
+ * Der Schlüssel steht in `.env.local`, und die Datei ist nicht versioniert. Geprüft wird
+ * trotzdem der Inhalt: eine ausgeschriebene Zeichenkette in einer Quelldatei fiele sonst
+ * niemandem auf, bis sie öffentlich steht.
+ */
+describe('Keine Geheimnisse im Repository', () => {
+  /** Der lange Schwanz gehört zur Gestalt: das Präfix allein steht auch in einer Anleitung. */
+  const keyShape = /sk-ant-[\w-]{20,}/
+
+  it('führt keine versionierte Datei mit der Gestalt eines API-Schlüssels', async () => {
+    const versioned = (await git(['ls-files', '-z'])).split('\0').filter(Boolean)
+
+    const withKeyShape: string[] = []
+    for (const file of versioned) {
+      if (keyShape.test(await projectFile(`./${file}`))) withKeyShape.push(file)
+    }
+
+    expect(withKeyShape).toEqual([])
+  })
+
+  it('hält die Datei mit dem Schlüssel aus der Versionierung heraus', async () => {
+    await expect(git(['check-ignore', '.env.local'])).resolves.toContain('.env.local')
+  })
+})
+
+async function git(argv: string[]): Promise<string> {
+  const { stdout } = await promisify(execFile)('git', argv, {
+    cwd: fileURLToPath(new URL('.', import.meta.url)),
+    maxBuffer: 32 * 1024 * 1024,
+  })
+
+  return stdout
+}
+
+async function projectFile(name: string): Promise<string> {
+  return readFile(new URL(name, import.meta.url), 'utf8')
+}

@@ -60,7 +60,7 @@ export function applyAiAnswer(
     transactions.push(outcome.transaction)
     current = outcome.state
     markedPlace = outcome.markedPlace
-    suggestions.push(pendingSuggestion(outcome.suggestion))
+    suggestions.push(pendingSuggestion(outcome.suggestion, suggestions.length))
   }
 
   return {
@@ -74,12 +74,17 @@ export function applyAiAnswer(
 
 type DiscardedInstruction = { instruction: ChangeInstruction; rejection: ChangeRejection }
 
-function pendingSuggestion(created: { id: string; reason: string }): Suggestion {
+/**
+ * Die Anlegezeit trägt den Platz in der Antwort als Millisekunde: gelesen werden die Zeilen
+ * nach ihr, und trügen alle dieselbe, entschiede die Kennung — die Karte zeigte die Vorschläge
+ * dann in einer anderen Reihenfolge als der Antworttext sie aufzählt.
+ */
+function pendingSuggestion(created: { id: string; reason: string }, position: number): Suggestion {
   return {
     id: created.id,
     reason: created.reason,
     status: 'pending',
-    createdAt: new Date(),
+    createdAt: new Date(Date.now() + position),
     decision: null,
   }
 }
