@@ -11,8 +11,7 @@
  */
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model'
 import { findMarkupRanges, type DocumentRange } from './suggestion-range'
-import { markupIdentitiesOf, markupIdentityAttributes } from './suggestion-markup'
-import type { BlockTypeChange } from './suggestion-markup'
+import { blockTypeChangeOf, markupIdentitiesOf, markupIdentityAttributes } from './suggestion-markup'
 
 export function findSuggestionInvariantViolations(doc: ProseMirrorNode): string[] {
   const blocks = blocksBySuggestion(doc)
@@ -131,12 +130,4 @@ function eachTextblock(doc: ProseMirrorNode, visit: (block: ProseMirrorNode, pos
 
     return false
   })
-}
-
-/** Ein vollständiger Blockart-Vorschlag; unvollständige meldet `findIncompleteMarkup`. */
-function blockTypeChangeOf(node: ProseMirrorNode): BlockTypeChange | null {
-  const change = node.attrs.blockTypeChange as Partial<BlockTypeChange> | null
-  if (!change?.suggestionId || !change.from || !change.to) return null
-
-  return { suggestionId: change.suggestionId, from: change.from, to: change.to }
 }

@@ -140,6 +140,25 @@ describe('Auszeichnung ohne Kennung', () => {
     expect(reconciled.doc).toEqual(documentJSON(paragraph(text('Baumpflege'))))
     expect(reconciled.changed).toBe(true)
   })
+
+  /**
+   * Die Auszeichnung geht, die Zeile muss mit: was im Dokument nicht mehr steht, ist keine
+   * offene Zeile mehr. Blieb sie stehen, zeigte die Seitenleiste eine Karte, deren Textstelle
+   * gelöscht ist — und der nächste Ladevorgang räumte sie erst auf. Zwei gleiche Ladevorgänge
+   * ergäben dann Verschiedenes.
+   */
+  it('nimmt die offene Zeile mit dem unvollständigen Attribut fort', () => {
+    const incomplete = editorSchema.nodes.paragraph.create(
+      { blockTypeChange: { suggestionId: 's1', to: 'heading2' } },
+      text('Baumpflege'),
+    )
+
+    const once = reconcile(documentJSON(incomplete), [threadWith(pending('s1'))])
+    const twice = reconcile(once.doc, once.threads)
+
+    expect(once.threads[0].suggestions).toEqual([])
+    expect(twice.changed).toBe(false)
+  })
 })
 
 describe('Threads', () => {

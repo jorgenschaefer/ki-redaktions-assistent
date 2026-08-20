@@ -6,8 +6,8 @@ import type { Node as ProseMirrorNode } from '@tiptap/pm/model'
 import { Transform } from '@tiptap/pm/transform'
 import { editorSchema } from '@/editor/extensions'
 import type { EditorDocument } from '@/editor/document'
-import { markupIdentityAttributes } from '@/suggestions/suggestion-markup'
-import type { BlockTypeChange, MarkupIdentityAttribute } from '@/suggestions/suggestion-markup'
+import { blockTypeChangeOf, markupIdentityAttributes } from '@/suggestions/suggestion-markup'
+import type { MarkupIdentityAttribute } from '@/suggestions/suggestion-markup'
 import { findBlockTypeChangeRanges, findMarkupRanges } from '@/suggestions/suggestion-range'
 import type { Thread } from '@/threads/thread'
 
@@ -72,7 +72,7 @@ function withoutMarkupOf(
   const transform = new Transform(doc)
 
   doc.descendants((node, position) => {
-    if (strippedBlockTypeChange(node.attrs.blockTypeChange, stripped.suggestionId)) {
+    if (strippedBlockTypeChange(node, stripped.suggestionId)) {
       transform.setNodeAttribute(position, 'blockTypeChange', null)
     }
 
@@ -89,14 +89,18 @@ function withoutMarkupOf(
   return transform.doc
 }
 
-function strippedBlockTypeChange(attribute: unknown, stripped: Set<string>): boolean {
-  if (!attribute) return false
+/**
+ * Ein unvollständiges Attribut gehört fort wie eines ohne Kennung — und weil `blockTypeChangeOf`
+ * dieselbe Lesart auch dem Bereich gibt, gilt es oben schon als nicht ausgezeichnet: die offene
+ * Zeile fällt im selben Durchgang mit. Läsen beide verschieden, bliebe sie als Karte ohne
+ * Textstelle stehen und verschwände erst beim nächsten Laden.
+ */
+function strippedBlockTypeChange(node: ProseMirrorNode, stripped: Set<string>): boolean {
+  if (!node.attrs.blockTypeChange) return false
 
-  const change = attribute as Partial<BlockTypeChange>
+  const change = blockTypeChangeOf(node)
 
-  // Ohne Ausgangs- oder Zielart ist der Vorschlag nicht darstellbar und nicht entscheidbar —
-  // er gehört fort wie einer ohne Kennung.
-  return !change.from || !change.to || strippedIdentity(change.suggestionId, stripped)
+  return !change || stripped.has(change.suggestionId)
 }
 
 /**

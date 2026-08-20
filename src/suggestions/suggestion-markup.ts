@@ -121,6 +121,22 @@ export type BlockTypeChange = {
 }
 
 /**
+ * Die eine Lesart des Attributs: entweder ein vollständiger Vorschlag oder keiner. Halb
+ * gesetzt ist er weder darstellbar noch entscheidbar und zählt deshalb überall als **nicht
+ * ausgezeichnet** — die Kennung allein macht noch keinen Vorschlag.
+ *
+ * Sie steht hier, weil drei Stellen dasselbe Attribut lesen: der Bereich, den es aufspannt,
+ * der Abgleich beim Laden und die Invariantenprüfung. Lasen sie es verschieden, nähme der
+ * Abgleich die Auszeichnung fort und ließe die Zeile stehen.
+ */
+export function blockTypeChangeOf(node: ProseMirrorNode): BlockTypeChange | null {
+  const change = node.attrs.blockTypeChange as Partial<BlockTypeChange> | null
+  if (!change?.suggestionId || !change.from || !change.to) return null
+
+  return { suggestionId: change.suggestionId, from: change.from, to: change.to }
+}
+
+/**
  * Ein Blockart-Vorschlag hat keine Marke — er ist ein Attribut an dem Block, den er ändern
  * will. Die Ausgangsart steht mit im Dokument, weil sie über „Text geändert“ entscheidet und
  * beim Rückgängig mitlaufen muss; sie ist das Gegenstück zum Wortlaut der Löschung.

@@ -11,11 +11,11 @@
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model'
 import type { Mappable } from '@tiptap/pm/transform'
 import {
+  blockTypeChangeOf,
   markupIdentitiesOf,
   markupIdentityAttributes,
   type MarkupIdentityAttribute,
 } from './suggestion-markup'
-import type { BlockTypeChange } from './suggestion-markup'
 
 export type DocumentRange = { from: number; to: number }
 
@@ -88,8 +88,8 @@ export function findBlockTypeChangeRanges(doc: ProseMirrorNode): Map<string, Doc
   doc.descendants((block, blockPosition) => {
     if (!block.isTextblock) return true
 
-    const change = block.attrs.blockTypeChange as Partial<BlockTypeChange> | null
-    if (change?.suggestionId) {
+    const change = blockTypeChangeOf(block)
+    if (change) {
       ranges.set(change.suggestionId, {
         from: blockPosition + 1,
         to: blockPosition + 1 + block.content.size,
