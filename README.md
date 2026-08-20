@@ -26,8 +26,8 @@ npm run check
 Zum **Ansehen und Bedienen der mitgelieferten Demo-Inhalte wird kein API-Key gebraucht**: übernehmen, verwerfen und die Veralten-Sperre sind ohne jede Konfiguration vorführbar. Erst wer die KI selbst fragen will, braucht einen Schlüssel in `.env.local` (nicht versioniert):
 
 ```
-ANTHROPIC_API_KEY=
-AI_MODEL=                # optional, Standard: claude-opus-5
+OPENAI_API_KEY=
+AI_MODEL=                # optional, Standard: gpt-5
 ```
 
 Ohne diese Datei bleibt die Anwendung vollständig bedienbar: „KI fragen“ steht dann an der Karte, ist sichtbar gesperrt und nennt den fehlenden Schlüssel als Grund, statt beim Drücken zu scheitern. Der Server liest den Schlüssel und schickt ihn nie in den Browser — dieser erfährt allein, *ob* einer eingerichtet ist.
