@@ -4,8 +4,7 @@
  */
 import { z } from 'zod'
 import { suggestionSchema } from '@/suggestions/suggestion-schema'
-
-export const messageAuthors = ['redakteur', 'ki'] as const
+import { messageAuthors } from './thread'
 
 /** Auch beim Lesen geprüft: die Spalte hält eine Zeichenkette, keine Aufzählung. */
 export const messageAuthorSchema = z.enum(messageAuthors)

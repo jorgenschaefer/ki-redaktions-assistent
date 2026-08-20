@@ -6,7 +6,15 @@
 import type { Suggestion } from '@/suggestions/suggestion'
 import type { SuggestionOnCard } from '@/suggestions/suggestion-on-card'
 
-export type MessageAuthor = 'redakteur' | 'ki'
+/**
+ * Die Verfasser einer Nachricht, als Aufstellung und daraus abgeleiteter Typ — wie das
+ * Zielformat am Draft und der Status am Vorschlag. Zwei getrennte Listen wichen still
+ * voneinander ab: einen Verfasser nur hier zu ergänzen typcheckt überall durch, und danach
+ * wiese der Speicher-Endpunkt jede Nutzlast mit so einer Nachricht ohne Grund ab.
+ */
+export const messageAuthors = ['redakteur', 'ki'] as const
+
+export type MessageAuthor = (typeof messageAuthors)[number]
 
 /** Chronologisch und unveränderlich: eine geschriebene Nachricht wird nie fortgeschrieben. */
 export type Message = {
