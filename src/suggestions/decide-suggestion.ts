@@ -9,7 +9,7 @@
  */
 import type { EditorState, Transaction } from '@tiptap/pm/state'
 import { blockNodeFor, targetableBlockKindAt } from './block-kind'
-import type { DecisionSnapshot } from './suggestion'
+import type { DecisionSnapshot, Suggestion } from './suggestion'
 import { suggestionCommandMeta } from './suggestion-markup-guard'
 import { findBlockTypeChange, markedSpans, suggestionSnapshot } from './suggestion-snapshot'
 import { isSuggestionStale } from './suggestion-staleness'
@@ -126,3 +126,35 @@ function decide(
 function decisionTransaction(state: EditorState): Transaction {
   return state.tr.setMeta(suggestionCommandMeta, true).setMeta('addToHistory', false)
 }
+
+/**
+ * Ob eine Ablehnung des Kommandos trotzdem eine Entscheidung ist. `not-pending` beim
+ * Verwerfen heißt: im Dokument steht nichts mehr von dem Vorschlag — dort ist nur nichts mehr
+ * zu tun, verworfen gehört er trotzdem. Jede andere Ablehnung ist eine Sperre und lässt
+ * Dokument wie Zeile, wie sie waren.
+ */
+export function countsAsDecision(
+  decision: SuggestionDecision,
+  outcome: SuggestionDecisionOutcome,
+): boolean {
+  return outcome.ok || (decision === 'reject' && outcome.rejection === 'not-pending')
+}
+
+/**
+ * Die Zeile nach der Entscheidung. Der Schnappschuss kommt aus dem Kommando — und fehlt, wo
+ * im Dokument keine Auszeichnung mehr stand, aus der sich einer bauen ließe: die Karte zeigt
+ * dann einen Eintrag ohne Inhalt, und das ist ehrlicher als ein erfundener.
+ */
+export function decidedSuggestion(
+  suggestion: Suggestion,
+  decision: SuggestionDecision,
+  outcome: SuggestionDecisionOutcome,
+): Suggestion {
+  return {
+    ...suggestion,
+    status: decidedStatuses[decision],
+    decision: outcome.ok ? outcome.decision : null,
+  }
+}
+
+const decidedStatuses = { accept: 'accepted', reject: 'rejected' } as const

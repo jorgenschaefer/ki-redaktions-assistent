@@ -5,6 +5,8 @@ import { createEditorState } from '@/editor/editor-state'
 import { committedText } from './committed-text'
 import {
   acceptSuggestion,
+  countsAsDecision,
+  decidedSuggestion,
   rejectSuggestion,
   type SuggestionDecisionOutcome,
 } from './decide-suggestion'
@@ -369,3 +371,82 @@ function undone(state: EditorState): EditorState {
 
   return undoneState
 }
+
+describe('Was als Entscheidung zählt', () => {
+  const rejection = (rejection: 'not-pending' | 'stale' | 'block-in-list-item') =>
+    ({ ok: false, rejection }) as const
+
+  it('zählt ein gelungenes Kommando immer', () => {
+    const outcome = acceptSuggestion(blockTypeState(), 's1')
+
+    expect(countsAsDecision('accept', outcome)).toBe(true)
+  })
+
+  /**
+   * Von der Zeile steht im Dokument nichts mehr — dort ist nur nichts mehr zu tun. Verworfen
+   * gehört sie trotzdem, sonst käme die Karte nach jedem Laden zurück.
+   */
+  it('zählt ein Verwerfen ohne Auszeichnung im Dokument', () => {
+    expect(countsAsDecision('reject', rejection('not-pending'))).toBe(true)
+  })
+
+  /** Übernehmen kann sie dagegen niemand mehr: es gibt nichts zu übernehmen. */
+  it('zählt dasselbe beim Übernehmen nicht', () => {
+    expect(countsAsDecision('accept', rejection('not-pending'))).toBe(false)
+  })
+
+  it('zählt eine Sperre in keiner Richtung', () => {
+    for (const blocked of ['stale', 'block-in-list-item'] as const) {
+      expect(countsAsDecision('accept', rejection(blocked))).toBe(false)
+      expect(countsAsDecision('reject', rejection(blocked))).toBe(false)
+    }
+  })
+})
+
+describe('Die Zeile nach der Entscheidung', () => {
+  const pending = {
+    id: 's1',
+    reason: '„Baumpflege“ ist Jargon.',
+    status: 'pending',
+    createdAt: new Date('2026-08-19T10:05:00Z'),
+    decision: null,
+  } as const
+
+  it('trägt beim Übernehmen den Schnappschuss des Kommandos', () => {
+    const outcome = acceptSuggestion(blockTypeState(), 's1')
+
+    expect(decidedSuggestion(pending, 'accept', outcome)).toMatchObject({
+      status: 'accepted',
+      decision: { kind: 'setBlockType', from: 'paragraph', to: 'heading2' },
+    })
+  })
+
+  it('trägt beim Verwerfen den Status des Verwerfens', () => {
+    const outcome = rejectSuggestion(blockTypeState(), 's1')
+
+    expect(decidedSuggestion(pending, 'reject', outcome).status).toBe('rejected')
+  })
+
+  /**
+   * Ohne Auszeichnung gibt es nichts, woraus ein Schnappschuss entstünde. Die Karte zeigt dann
+   * einen Eintrag ohne Inhalt — ehrlicher als ein erfundener.
+   */
+  it('bleibt ohne Schnappschuss, wo im Dokument nichts mehr stand', () => {
+    const decided = decidedSuggestion(pending, 'reject', {
+      ok: false,
+      rejection: 'not-pending',
+    })
+
+    expect(decided).toMatchObject({ status: 'rejected', decision: null })
+  })
+
+  it('lässt Kennung, Begründung und Anlegezeit unangetastet', () => {
+    const outcome = rejectSuggestion(blockTypeState(), 's1')
+
+    expect(decidedSuggestion(pending, 'reject', outcome)).toMatchObject({
+      id: 's1',
+      reason: '„Baumpflege“ ist Jargon.',
+      createdAt: pending.createdAt,
+    })
+  })
+})

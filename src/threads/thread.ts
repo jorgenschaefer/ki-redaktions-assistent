@@ -56,3 +56,58 @@ export type ThreadOnCard = Omit<Thread, 'suggestions'> & {
 export function writtenByRedakteur(body: string, createdAt = new Date()): Message {
   return { id: crypto.randomUUID(), author: 'redakteur', body, createdAt }
 }
+
+/**
+ * Eine Antwort des Redakteurs hängt hinten an. Was einmal geschrieben ist, wird nie
+ * fortgeschrieben — der Verlauf wächst, er ändert sich nicht.
+ */
+export function replyToThread(threads: Thread[], threadId: string, body: string): Thread[] {
+  return changedThread(threads, threadId, (thread) => ({
+    ...thread,
+    messages: [...thread.messages, writtenByRedakteur(body)],
+  }))
+}
+
+/**
+ * Was die KI geantwortet hat, zieht in den Thread ein: ihre Nachricht in den Verlauf, ihre
+ * Vorschläge in die Zeilen daneben. Beides gehört zusammen und geht in **einem**
+ * Speichervorgang zurück — eine Nachricht ohne ihre Vorschläge wäre ein Versprechen, das das
+ * Dokument nicht hält.
+ */
+export function answerFromAiInThread(
+  threads: Thread[],
+  threadId: string,
+  answer: { message: Message; suggestions: Suggestion[] },
+): Thread[] {
+  return changedThread(threads, threadId, (thread) => ({
+    ...thread,
+    messages: [...thread.messages, answer.message],
+    suggestions: [...thread.suggestions, ...answer.suggestions],
+  }))
+}
+
+/**
+ * Die entschiedene Zeile tritt an die Stelle der offenen. Wie sie danach aussieht, entscheidet
+ * das Vorschlagsmodul; hier steht allein, wo sie hingehört.
+ */
+export function decidedSuggestionInThread(
+  threads: Thread[],
+  threadId: string,
+  decided: Suggestion,
+): Thread[] {
+  return changedThread(threads, threadId, (thread) => ({
+    ...thread,
+    suggestions: thread.suggestions.map((suggestion) =>
+      suggestion.id === decided.id ? decided : suggestion,
+    ),
+  }))
+}
+
+/** Dieselbe Liste, in der ein Thread ersetzt ist. Einen unbekannten zu ändern ändert nichts. */
+function changedThread(
+  threads: Thread[],
+  threadId: string,
+  change: (thread: Thread) => Thread,
+): Thread[] {
+  return threads.map((thread) => (thread.id === threadId ? change(thread) : thread))
+}

@@ -10,6 +10,8 @@ import { canAskAi, type AskAiState } from '@/ai/ask-ai-state'
 import { saveDraftAction } from '@/drafts/draft-actions'
 import {
   acceptSuggestion,
+  countsAsDecision,
+  decidedSuggestion,
   rejectSuggestion,
   type SuggestionDecision,
 } from '@/suggestions/decide-suggestion'
@@ -20,7 +22,14 @@ import { createSaveDraftSchedule, type SaveDraftSchedule } from '@/drafts/save-d
 import { anchorThread } from '@/threads/anchor-thread'
 import { deleteThread as deleteThreadFromDocument } from '@/threads/delete-thread'
 import { findMarkedPlaces, threadsInDocumentOrder } from '@/threads/marked-place'
-import { writtenByRedakteur, type Thread, type ThreadOnCard } from '@/threads/thread'
+import {
+  answerFromAiInThread,
+  decidedSuggestionInThread,
+  replyToThread as replyInThread,
+  writtenByRedakteur,
+  type Thread,
+  type ThreadOnCard,
+} from '@/threads/thread'
 import { transferableDocument } from './document'
 import { editorExtensions } from './extensions'
 
@@ -209,16 +218,9 @@ export function useDraft(
     [changeThreads, editor],
   )
 
-  /** Eine Antwort hängt hinten an; was einmal geschrieben ist, wird nie fortgeschrieben. */
   const replyToThread = useCallback(
     (threadId: string, body: string) => {
-      changeThreads((current) =>
-        current.map((thread) =>
-          thread.id === threadId
-            ? { ...thread, messages: [...thread.messages, writtenByRedakteur(body)] }
-            : thread,
-        ),
-      )
+      changeThreads((current) => replyInThread(current, threadId, body))
     },
     [changeThreads],
   )
@@ -258,32 +260,12 @@ export function useDraft(
           ? acceptSuggestion(editor.state, suggestionId)
           : rejectSuggestion(editor.state, suggestionId)
 
-      // Eine Zeile, von der im Dokument nichts mehr steht, bleibt zu verwerfen — dort ist nur
-      // nichts mehr zu tun, und ohne Auszeichnung gibt es auch nichts zu protokollieren.
-      // Jede andere Ablehnung ist eine Sperre und lässt Dokument wie Zeile, wie sie waren.
-      if (!outcome.ok && !(decision === 'reject' && outcome.rejection === 'not-pending')) {
-        return false
-      }
+      if (!countsAsDecision(decision, outcome)) return false
 
       if (outcome.ok) editor.view.dispatch(outcome.transaction)
 
       changeThreads((current) =>
-        current.map((thread) =>
-          thread.id === threadId
-            ? {
-                ...thread,
-                suggestions: thread.suggestions.map((suggestion) =>
-                  suggestion.id === suggestionId
-                    ? {
-                        ...suggestion,
-                        status: decidedStatuses[decision],
-                        decision: outcome.ok ? outcome.decision : null,
-                      }
-                    : suggestion,
-                ),
-              }
-            : thread,
-        ),
+        decidedSuggestionInThread(current, threadId, decidedSuggestion(decided, decision, outcome)),
       )
 
       return true
@@ -376,17 +358,7 @@ export function useDraft(
         const applied = applyAiAnswer(editor.state, { id: threadId, markedPlace }, result.answer)
         for (const transaction of applied.transactions) editor.view.dispatch(transaction)
 
-        changeThreads((current) =>
-          current.map((thread) =>
-            thread.id === applied.threadId
-              ? {
-                  ...thread,
-                  messages: [...thread.messages, applied.message],
-                  suggestions: [...thread.suggestions, ...applied.suggestions],
-                }
-              : thread,
-          ),
-        )
+        changeThreads((current) => answerFromAiInThread(current, applied.threadId, applied))
 
         setAskPhase(threadId, null)
       } catch {
@@ -411,5 +383,3 @@ export function useDraft(
     askAiState: askAiStateOf,
   }
 }
-
-const decidedStatuses = { accept: 'accepted', reject: 'rejected' } as const
