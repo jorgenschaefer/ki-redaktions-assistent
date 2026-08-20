@@ -15,7 +15,7 @@ import {
 } from '@/suggestions/test-documents'
 import { findMarkedPlaces } from './marked-place'
 import type { Thread } from './thread'
-import { deleteThread } from './delete-thread'
+import { deleteThreadInDocument } from './delete-thread'
 
 const angelegt = new Date('2026-08-19T10:00:00Z')
 
@@ -61,7 +61,7 @@ function stateWithInsertionAndDeletion(): EditorState {
  * Auszeichnungen zurückbleiben, ist auch dann falsch, wenn der Text richtig aussieht.
  */
 function afterDeleting(state: EditorState, thread: Thread): EditorState {
-  const after = deleteThread(state, thread).reduce(
+  const after = deleteThreadInDocument(state, thread).reduce(
     (current, transaction) => current.apply(transaction),
     state,
   )

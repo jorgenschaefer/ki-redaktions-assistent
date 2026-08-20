@@ -20,7 +20,7 @@ import { suggestionsOnCard } from '@/suggestions/suggestion-on-card'
 import type { Draft, DraftSaveState } from '@/drafts/draft'
 import { createSaveDraftSchedule, type SaveDraftSchedule } from '@/drafts/save-draft-schedule'
 import { anchorThread } from '@/threads/anchor-thread'
-import { deleteThread as deleteThreadFromDocument } from '@/threads/delete-thread'
+import { deleteThreadInDocument } from '@/threads/delete-thread'
 import { findMarkedPlaces, threadsInDocumentOrder } from '@/threads/marked-place'
 import {
   answerFromAiInThread,
@@ -231,7 +231,7 @@ export function useDraft(
       const deleted = currentThreads.current.find((thread) => thread.id === threadId)
 
       if (editor && deleted) {
-        for (const transaction of deleteThreadFromDocument(editor.state, deleted)) {
+        for (const transaction of deleteThreadInDocument(editor.state, deleted)) {
           editor.view.dispatch(transaction)
         }
       }

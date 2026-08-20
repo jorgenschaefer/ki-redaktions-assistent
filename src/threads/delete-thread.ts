@@ -14,7 +14,7 @@ import { rejectSuggestion } from '@/suggestions/decide-suggestion'
 import { removeThreadAnchor } from './anchor-thread'
 import type { Thread } from './thread'
 
-export function deleteThread(state: EditorState, thread: Thread): Transaction[] {
+export function deleteThreadInDocument(state: EditorState, thread: Thread): Transaction[] {
   const transactions: Transaction[] = []
   let current = state
 
