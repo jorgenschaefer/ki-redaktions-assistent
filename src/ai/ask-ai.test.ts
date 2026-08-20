@@ -123,6 +123,19 @@ describe('Die KI in einem Thread fragen', () => {
     })
   })
 
+  /**
+   * Der Titel sagt in einer Zeile, worum es geht — die Regeln sagen es nicht mehr. Ohne ihn
+   * müsste das Modell den Gegenstand des Drafts aus dem Fließtext erraten.
+   */
+  it('zeigt dem Modell den Titel des Drafts', async () => {
+    const draftId = await draftWithThreads(askedThread)
+    const model = modelAnswering(usableAnswer)
+
+    await askAiInThread({ draftId, threadId: 't1' }, model)
+
+    expect(promptTextOf(model)).toContain('Baumpflege')
+  })
+
   it('zeigt dem Modell das Zielformat, den Text, die Stelle und die Gespräche', async () => {
     const draftId = await draftWithThreads(askedThread, otherThread)
     const model = modelAnswering(usableAnswer)

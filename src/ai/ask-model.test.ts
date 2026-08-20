@@ -5,6 +5,7 @@ import { aiModelName, askModelForChanges, isAiConfigured } from './ask-model'
 import type { AiContext } from './ai-context'
 
 const context: AiContext = {
+  title: 'Baumpflege',
   targetFormat: 'linkedin-post',
   committedText: 'Parkbetreiber bauen aus.',
   markedPlaceText: 'Parkbetreiber',

@@ -99,6 +99,7 @@ async function aiContextOf(asked: AskAi): Promise<AiContextOutcome> {
   return {
     ok: true,
     context: {
+      title: draft.title,
       targetFormat: draft.targetFormat,
       committedText: committedText(doc),
       markedPlaceText: committedText(doc, markedPlace),

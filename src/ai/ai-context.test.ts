@@ -3,6 +3,7 @@ import { blockKinds } from '@/suggestions/block-kind'
 import { aiInstructions, aiPrompt, type AiContext } from './ai-context'
 
 const context: AiContext = {
+  title: 'Baumpflege im Süd-Tor-Beet',
   targetFormat: 'linkedin-post',
   committedText: 'Parkbetreiber bauen aus.\nDas Süd-Tor-Beet trägt die ersten Blüten.',
   markedPlaceText: 'Parkbetreiber bauen aus.',
@@ -16,6 +17,10 @@ const context: AiContext = {
 }
 
 describe('Der Kontext des Modellaufrufs', () => {
+  it('nennt den Titel des Drafts', () => {
+    expect(aiPrompt(context)).toContain('Baumpflege im Süd-Tor-Beet')
+  })
+
   it('nennt das Zielformat', () => {
     expect(aiPrompt(context)).toContain('LinkedIn-Post')
   })
@@ -50,6 +55,16 @@ describe('Die Regeln für das Modell', () => {
   it('nennt genau die Blockarten, die das Schema annimmt', () => {
     for (const kind of blockKinds) {
       expect(aiInstructions).toContain(`\`${kind}\``)
+    }
+  })
+
+  /**
+   * Worum es geht, sagen Titel und Text des Drafts. Stünde ein Fachgebiet in den Regeln, zöge
+   * das Modell dessen Sprache in jeden fremden Draft — und das fiele erst am Vorschlag auf.
+   */
+  it('legt das Modell auf kein Fachgebiet fest', () => {
+    for (const fachbegriff of ['Stadtgrün', 'Straßenbäume', 'Parks', 'Gärten']) {
+      expect(aiInstructions).not.toContain(fachbegriff)
     }
   })
 })

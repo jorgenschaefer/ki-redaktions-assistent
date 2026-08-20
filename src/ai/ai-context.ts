@@ -3,6 +3,10 @@
  * aus dem gespeicherten Stand — nicht aus einer zweiten, ungeprüften Kopie des Dokuments im
  * Browser.
  *
+ * Das Fachgebiet steht in keiner Regel: **worum** es geht, sagen Titel, Zielformat und Text des
+ * Drafts, **was** zu tun ist, sagt das Gespräch. Stünde ein Gebiet in den Anweisungen, zöge das
+ * Modell dessen Sprache in jeden Draft, der von etwas anderem handelt.
+ *
  * Der Dokumenttext ist durchweg der **festgeschriebene**: sähe das Modell den Text offener
  * Einfügungen, hielte es ihn für bereits geschrieben, und ein zurückkommendes Zitat fußte auf
  * Zeichen, die im Text so nie standen.
@@ -18,6 +22,8 @@ export type AiThreadContext = {
 }
 
 export type AiContext = {
+  /** Worum es geht, in einer Zeile — die Regeln nennen kein Fachgebiet mehr. */
+  title: string
   targetFormat: TargetFormat
   committedText: string
   markedPlaceText: string
@@ -32,8 +38,7 @@ export type AiContext = {
  * die sie bricht, wird verworfen und der Aufruf ist umsonst gewesen.
  */
 export const aiInstructions = [
-  'Du bist Redaktionsassistenz für kurze deutschsprachige Texte zu Stadtgrün,',
-  'Straßenbäumen, Parks und Gärten.',
+  'Du bist Redaktionsassistenz für kurze deutschsprachige Texte.',
   '',
   'Du schreibst den Text nicht neu. Du schlägst einzelne, begründete Änderungen vor.',
   '',
@@ -57,6 +62,7 @@ export const aiInstructions = [
 
 export function aiPrompt(context: AiContext): string {
   return [
+    `Titel des Drafts: ${context.title}`,
     `Zielformat des Drafts: ${targetFormatLabels[context.targetFormat]}`,
     '',
     section('Der Text des Drafts', context.committedText),
