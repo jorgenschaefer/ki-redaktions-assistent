@@ -320,6 +320,47 @@ describe('Formatierung des ersetzten Textes', () => {
     ])
   })
 
+  it('nimmt die Formatierung nicht aus dem Text hinter dem Zitat', () => {
+    const state = stateWith(paragraph(text('Die '), bold('Baumpflege'), text(' kommt.')))
+
+    const { state: after, suggestion } = created(
+      suggestChange(
+        state,
+        { type: 'text', quote: 'Baumpflege', replacement: 'Wässerung', reason: 'Genauer.' },
+        { from: 1, to: 22 },
+      ),
+    )
+
+    expect(markedPieces(accepted(after, suggestion.id))).toEqual([
+      { text: 'Die ', marks: [] },
+      { text: 'Wässerung', marks: ['bold'] },
+      { text: ' kommt.', marks: [] },
+    ])
+  })
+
+  /**
+   * Das gemeinsame Ende von Zitat und Ersatz wird abgeschnitten und ändert sich nicht; der
+   * Ersatz steht davor. Abgelesen wird deshalb an seiner Stelle und nicht am Ende des ganzen
+   * Zitats — hier liegen die beiden erstmals auseinander.
+   */
+  it('nimmt die Formatierung nicht aus dem abgeschnittenen gemeinsamen Ende', () => {
+    const state = stateWith(paragraph(text('Die '), bold('Baumpflege'), text('.')))
+
+    const { state: after, suggestion } = created(
+      suggestChange(
+        state,
+        { type: 'text', quote: 'Baumpflege.', replacement: 'Wässerung.', reason: 'Genauer.' },
+        { from: 1, to: 16 },
+      ),
+    )
+
+    expect(markedPieces(accepted(after, suggestion.id))).toEqual([
+      { text: 'Die ', marks: [] },
+      { text: 'Wässerung', marks: ['bold'] },
+      { text: '.', marks: [] },
+    ])
+  })
+
   it('übernimmt die ganze Formatierung der Stelle und nicht nur eine Marke', () => {
     const state = stateWith(paragraph(text('Die '), boldItalic('Baumpflege kommt'), text('.')))
 
