@@ -35,11 +35,16 @@ export type NewSuggestion = { id: string; kind: SuggestionKind; reason: string }
  * `no-change` fängt die Anweisung ab, von der nach dem Abschneiden nichts übrig bleibt:
  * ohne sie entstünde ein Vorschlag ganz ohne Auszeichnung, den niemand entscheiden könnte
  * und den das nächste Laden stillschweigend wieder wegräumte.
+ *
+ * `crosses-block-boundary` und `line-break-in-replacement` sind dieselbe Regel von ihren
+ * beiden Enden her: eine Änderung liegt in **einem** Textblock. Sie bleiben getrennt, weil
+ * der Thread sagen muss, welches Ende die Anweisung verfehlt hat.
  */
 export type ChangeRejection =
   | 'quote-not-found'
   | 'quote-ambiguous'
   | 'crosses-block-boundary'
+  | 'line-break-in-replacement'
   | 'overlaps-pending'
   | 'block-in-list-item'
   | 'no-change'
@@ -76,6 +81,13 @@ export function suggestChange(
   // Ein leeres Zitat hat keine Stelle, an der es läge: es käme in jedem Text vor und in
   // einem leeren sogar genau einmal — dort ohne jeden Block, in den die Änderung gehörte.
   if (instruction.quote.length === 0) return rejected('quote-not-found')
+
+  // Ein Zeilenumbruch im Ersatz stünde nach dem Übernehmen mitten in einem Textblock, und im
+  // festgeschriebenen Text bedeutete er dort eine Blockgrenze, unter der keine liegt. Geprüft
+  // wird vor dem Auflösen des Zitats: ob der Ersatz taugt, hängt an keinem Dokument.
+  if (instruction.type === 'text' && instruction.replacement.includes('\n')) {
+    return rejected('line-break-in-replacement')
+  }
 
   const projection = committedTextProjection(state.doc, markedPlace)
   const start = projection.text.indexOf(instruction.quote)

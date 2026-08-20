@@ -140,6 +140,16 @@ describe('Eine nicht auflösbare Anweisung', () => {
       instruction: { type: 'text', quote: 'liefern', replacement: 'liefern', reason: 'Gleich.' },
       begruendung: 'ändert nichts',
     },
+    {
+      name: 'einen Ersatz mit Zeilenumbruch',
+      instruction: {
+        type: 'text',
+        quote: 'liefern',
+        replacement: 'liefern.\n\nDas ist ein zweiter Absatz.',
+        reason: 'Mehr Stoff.',
+      },
+      begruendung: 'würde einen neuen Absatz einfügen',
+    },
   ] as const
 
   for (const fall of faelle) {

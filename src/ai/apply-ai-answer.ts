@@ -112,6 +112,7 @@ const rejectionReasons: Record<ChangeRejection, string> = {
   'quote-not-found': 'kommt in der markierten Stelle nicht vor',
   'quote-ambiguous': 'kommt in der markierten Stelle mehrfach vor',
   'crosses-block-boundary': 'reicht über eine Absatzgrenze',
+  'line-break-in-replacement': 'würde einen neuen Absatz einfügen',
   'overlaps-pending': 'überschneidet einen offenen Vorschlag',
   'block-in-list-item': 'liegt in einem Listenpunkt',
   'no-change': 'ändert nichts',

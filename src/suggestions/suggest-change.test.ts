@@ -303,6 +303,28 @@ describe('Anweisungen, die nicht zu Auszeichnungen werden', () => {
 
     expect(rejectedWith(state, outcome)).toBe('crosses-block-boundary')
   })
+
+  /**
+   * Ein Umbruch im Ersatz stünde nach dem Übernehmen mitten in einem Textblock — und ein
+   * Umbruch im festgeschriebenen Text bedeutet dort eine Blockgrenze, die es nicht gäbe.
+   * Ein **einzelner** genügt dafür; er ist die Schwelle, die hier festgehalten wird.
+   */
+  it('lehnt einen Ersatz mit einem einzelnen Zeilenumbruch ab', () => {
+    const state = stateWith(paragraph(text(satz)))
+
+    const outcome = suggestChange(
+      state,
+      {
+        type: 'text',
+        quote: 'liefern',
+        replacement: 'liefern.\nDas ist eine zweite Zeile.',
+        reason: 'Mehr Stoff.',
+      },
+      ersterAbsatz,
+    )
+
+    expect(rejectedWith(state, outcome)).toBe('line-break-in-replacement')
+  })
 })
 
 describe('Anweisung über den Auszeichnungen eines offenen Vorschlags', () => {

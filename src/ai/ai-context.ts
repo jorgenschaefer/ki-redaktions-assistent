@@ -40,6 +40,8 @@ export const aiInstructions = [
   '- Ändere ausschließlich Text innerhalb der markierten Stelle.',
   '- `quote` muss **wörtlich und genau einmal** in der markierten Stelle vorkommen.',
   '- `quote` darf keinen Zeilenumbruch enthalten: eine Änderung liegt in genau einem Absatz.',
+  '- `replacement` darf keinen Zeilenumbruch enthalten: ein Ersatz bleibt in dem einen Absatz,',
+  '  in dem sein `quote` steht. Ein zweiter Absatz lässt sich nicht vorschlagen.',
   '- Zwei Anweisungen derselben Antwort dürfen sich nicht überschneiden.',
   '- `{ "type": "text" }` ersetzt `quote` durch `replacement`; ein leeres `replacement` löscht.',
   '- `{ "type": "block" }` ändert die Blockart des Absatzes, der `quote` enthält, und lässt',
