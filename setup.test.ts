@@ -16,13 +16,15 @@ describe('Der Setupweg eines frischen Clones', () => {
   })
 
   /**
-   * Wer die Befehle nicht in der README findet, findet sie nirgends — es gibt keine zweite
-   * Anleitung, und `prisma migrate dev` spielt den Seed in Prisma 7 nicht mehr mit ein.
+   * Wer die Befehle nicht in der README findet, findet sie nirgends. Die Anleitung steht auf
+   * Englisch und auf Deutsch, und beide müssen vollständig sein. Der Seed gehört dazu:
+   * `prisma migrate dev` spielt ihn in Prisma 7 nicht mehr mit ein.
    */
   it.each(['npm install', 'npx prisma migrate dev', 'npx prisma db seed', 'npm run dev'])(
-    'nennt „%s“ in der README',
+    'nennt „%s“ in beiden Fassungen der README',
     async (command) => {
       expect(await projectFile('./README.md')).toContain(command)
+      expect(await projectFile('./README.de.md')).toContain(command)
     },
   )
 })
@@ -33,8 +35,9 @@ describe('Die Notizen zur Nutzung agentischer Werkzeuge', () => {
    * stehengebliebener Platzhalter fiele sonst niemandem auf.
    */
   it('trägt die Notizen zur Nutzung agentischer Werkzeuge aus, statt sie anzukündigen', async () => {
-    const readme = await projectFile('./README.md')
+    const readme = await projectFile('./README.de.md')
 
+    expect(await projectFile('./README.md')).toContain('## Built with AI')
     expect(readme).toContain('## Nutzung agentischer Coding-Tools')
     expect(readme).not.toContain('Wird mit der Implementierung ergänzt')
   })

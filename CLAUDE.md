@@ -46,7 +46,7 @@ eigene, vor jedem Test geleerte SQLite im Arbeitsspeicher, deren Tabellen aus de
 in `prisma/migrations/` entstehen. Ohne diesen Import steht die Datenbank leer da — Absicht: greift ein
 Oberflächen-Test versehentlich durch, fällt er auf, statt Entwicklungsdaten zu ändern.
 
-**Auch Papiere sind getestet:** `setup.test.ts` prüft die Setup-Befehle in der README,
+**Auch Papiere sind getestet:** `setup.test.ts` prüft die Setup-Befehle in `README.md` und `README.de.md`,
 `docs/adr/0001-technologie-stack.test.ts` prüft die im ADR genannten Hauptversionen gegen die
 installierten, `prisma.config.test.ts` prüft, dass keine Umgebungsvariable den Datenbankpfad kapert.
 Wer Stack, README-Befehle oder Datenbankverdrahtung anfasst, fasst diese Tests mit an.
@@ -67,7 +67,7 @@ mit derselben `suggestionId`; dazu `threadAnchor` für Kommentar-Anker und das K
 trägt nur, was das Dokument nicht tragen kann: Begründung, Status, Entscheidungsprotokoll.
 
 Wer hier etwas ändert, liest zuerst ADR-0003 und den Abschnitt „Wie der Edit-Mechanismus funktioniert“
-in der README. Der Vorgänger-Entwurf mit Positionen als Ganzzahlen neben dem Dokument ist an genau
+in `README.de.md`. Der Vorgänger-Entwurf mit Positionen als Ganzzahlen neben dem Dokument ist an genau
 dieser Stelle viermal gescheitert.
 
 Zentrale Begriffe im Code:
