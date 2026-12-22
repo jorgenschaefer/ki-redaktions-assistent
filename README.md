@@ -1,6 +1,16 @@
 # KI-Redaktions-Assistent
 
+> **In English:** a text editor for short German drafts, where you write together with an AI. You
+> select a passage and say what bothers you about it. The AI answers in a comment thread and
+> suggests changes. Each change is shown as a diff in the text, and you accept or reject it on its
+> own. The most interesting part is how suggestions are stored: as marks inside the document, not as
+> positions next to it, so they cannot end up in the wrong place when the text changes. Built with
+> Next.js, TypeScript, Tiptap/ProseMirror, Prisma/SQLite and the Vercel AI SDK. The user interface,
+> code comments and documentation are in German.
+
 Ein Werkzeug, um kurze deutschsprachige Content-Drafts gemeinsam mit einer KI zu schreiben. Man schreibt selbst, markiert eine Stelle, sagt der KI was daran stört — und bekommt gezielte, begründete Änderungsvorschläge, die als Diff im Text sichtbar sind und einzeln angenommen oder verworfen werden.
+
+![Ein Draft mit drei offenen Vorschlägen der KI, daneben der Thread mit den Begründungen](docs/screenshot.png)
 
 ## Setup
 
@@ -30,7 +40,7 @@ AI_MODEL=                # optional, Standard: gpt-5
 
 Ohne diese Datei bleibt die Anwendung vollständig bedienbar: „KI fragen“ steht dann an der Karte, ist sichtbar gesperrt und nennt den fehlenden Schlüssel als Grund, statt beim Drücken zu scheitern. Der Server liest den Schlüssel und schickt ihn nie in den Browser — dieser erfährt allein, *ob* einer eingerichtet ist.
 
-## Anforderungen
+## Funktionen
 
 ### Der Kern
 
@@ -42,10 +52,6 @@ Ohne diese Datei bleibt die Anwendung vollständig bedienbar: „KI fragen“ st
 ### Produktgefühl
 
 Das Werkzeug fühlt sich an wie Google Docs mit Kommentaren und Threads, nur, dass die KI mitdiskutieren kann. Das ist eine bewusste Entscheidung, um eine bekannte UX zu nutzen, damit sich Benutzer gleich zurechtfinden.
-
-### Optional: Self-Check der KI
-
-Wurde aufgrund der Zeit nicht implementiert.
 
 ## Architekturüberblick
 
@@ -94,7 +100,7 @@ Die KI schreibt das Dokument nie neu. Sie schlägt einzelne, begründete Änderu
 - **Kein automatischer Retry, wenn die KI eine Textstelle nicht eindeutig treffen kann.**
 - **Zielformat ist nach dem Anlegen unveränderlich.**
 - **Kein Export** (PDF, DOCX, formatierte Zwischenablage), **keine Bilder, Links, Tabellen oder Fußnoten.**
-- **Kein Self-Check** — siehe Priorisierung.
+- **Kein Self-Check:** Die KI prüft ihre eigenen Vorschläge nicht, etwa auf erfundene Zahlen oder zu lange Texte.
 
 **Aus dem Speichermodell:**
 
@@ -108,7 +114,7 @@ Die KI schreibt das Dokument nie neu. Sie schlägt einzelne, begründete Änderu
 
 ## Nutzung agentischer Coding-Tools
 
-Gebaut wurde durchgehend mit **Claude Code**, in einer festen Kette [eigener Skills](http://github.com/jorgenschaefer/skills): `/discovery` schreibt die Spec im Gespräch, `/plan` zerlegt sie in Tickets, `/implement` baut je ein Ticket unbeaufsichtigt nach Test-first, `/critique` und `/trace` lesen das Ergebnis kalt gegen. Die Specs, ADRs und Tickets in diesem Repository sind das Arbeitsmaterial dieser Läufe; die Entscheidungsprotokolle stehen im `Record` jedes Tickets und in der Git-Historie.
+Gebaut wurde durchgehend mit **Claude Code**, in einer festen Kette [eigener Skills](http://github.com/jorgenschaefer/skills): `/discovery` schreibt die Spec im Gespräch, `/plan` zerlegt sie in Tickets, `/implement` baut je ein Ticket unbeaufsichtigt nach Test-first, `/critique` und `/trace` lesen das Ergebnis kalt gegen. Die Specs und Tickets dieser Läufe wurden nach getaner Arbeit gelöscht und stehen in der Git-Historie, ebenso die Entscheidungsprotokolle im `Record` jedes Tickets.
 
 **Nach Phasen:**
 
@@ -116,6 +122,10 @@ Gebaut wurde durchgehend mit **Claude Code**, in einer festen Kette [eigener Ski
 |---|---|---|
 | Konzeption | Claude Opus, dialogisch (`/discovery`) | Zwei Spezifikationen und ADR-0001 bis ADR-0004. Der Mensch hat entschieden, das Werkzeug formuliert und die Folgen durchgerechnet. |
 | Prüfung der Papiere | Kalt gegenlesende Prüfagenten | Sieben Durchgänge gegen Specs, ADRs und Ticketsätze, jeder mit dem Auftrag, das Artefakt für kaputt zu halten. |
-| Zerlegung | `/plan` | Die Abgabe-Spec in zwölf Tickets mit Abhängigkeiten, Preconditions und `Out of scope`. |
+| Zerlegung | `/plan` | Die zweite Spec in zwölf Tickets mit Abhängigkeiten, Preconditions und `Out of scope`. |
 | Bau | `/implement`, unbeaufsichtigt über Nacht | Ein Ticket je Lauf, RED-first, mit Ticket-eigener Qualitäts- und Codeprüfung vor jedem Commit. |
 | Abnahme | `/critique`, `/trace` | Prüfung des fertigen Standes gegen Spec und Konventionen. |
+
+## Lizenz
+
+[MIT](LICENSE)

@@ -87,16 +87,16 @@ Die Klartextprojektion ist deshalb **an Beispielen festgenagelt**, bevor Code en
 
 **Dokument-Revisionszähler.** Verworfen. Ein globaler Zähler entwertet mit jedem angenommenen Vorschlag alle übrigen, sodass sich pro Antwort nur ein einziger Vorschlag übernehmen ließe.
 
-**Vollständiges Neuschreiben durch die KI.** Nicht erwogen — die Aufgabenstellung schließt es ausdrücklich aus.
+**Vollständiges Neuschreiben durch die KI.** Nicht erwogen — der Nutzer könnte die Änderungen dann nicht mehr einzeln entscheiden.
 
 ## Konsequenzen
 
 - **Ein Vorschlag hat genau eine Position, und die steht im Dokument.** Es gibt keine zweite Kopie, die abweichen könnte.
 - **Vorschläge lassen sich in beliebiger Reihenfolge entscheiden.** Das Übernehmen eines Vorschlags verändert den Text und damit unmittelbar die übrigen Marken — niemand rechnet nach.
-- **Übernehmen und Verwerfen wirken auf die Marken, nicht auf den Bereich.** Unmarkierter Nutzertext im Inneren eines Vorschlags bleibt unangetastet. Alles andere wäre die Datenverlust-Fehlerklasse, die die Aufgabenstellung prüft.
+- **Übernehmen und Verwerfen wirken auf die Marken, nicht auf den Bereich.** Unmarkierter Nutzertext im Inneren eines Vorschlags bleibt unangetastet. Sonst ginge Text verloren, den der Nutzer selbst geschrieben hat.
 - **Undo, Redo und Nebenläufigkeit verhalten sich wie beim Tippen**, weil jedes Kommando eine gewöhnliche Transaktion ist. Der angezeigte Status wird aus den Marken abgeleitet; der gespeicherte Status ist Protokoll, nicht Steuergröße.
 - **Status ist trotzdem ein zweiter Speicherort.** Eine offene Zeile ohne Marken, Marken ohne Zeile — beides ist erreichbar. `reconcile` läuft deshalb serverseitig beim Laden, bevor der Editor entsteht; liefe es im Editor, wäre seine Änderung der erste Eintrag der Undo-Historie und der frisch geladene Draft ungespeichert.
-- **Die Mechanik ist reine Funktionslogik und gut testbar.** Die drei von der Aufgabenstellung benannten Prüfpunkte sind schnelle Unit-Tests gegen einen nackten `EditorState`, keine E2E-Tests — vorausgesetzt, das Modul exportiert benannte Kommandos statt nur auf Tastaturereignisse zu reagieren.
+- **Die Mechanik ist reine Funktionslogik und gut testbar.** Geprüft wird sie mit schnellen Unit-Tests gegen einen nackten `EditorState`, nicht mit E2E-Tests — vorausgesetzt, das Modul exportiert benannte Kommandos statt nur auf Tastaturereignisse zu reagieren.
 - **Die Oberfläche muss niemandem erklärt werden**, weil sie aus Google Docs bekannt ist. Das war der ausschlaggebende Grund und ist eine Entscheidung zugunsten des Produktgefühls, nicht der Technik.
 
 ## Nachtrag
@@ -104,7 +104,7 @@ Die Klartextprojektion ist deshalb **an Beispielen festgenagelt**, bevor Code en
 Zwei Angaben oben nannten Dinge, die nie gebaut wurden, und sind
 richtiggestellt: `proposedText` — die Gegenprojektion für eine Vorschau — gibt es
 nicht, und von den vier genannten Verbrauchern von `committedText` blieben zwei;
-Zeichenzähler und Ausgabe sind unter der Abgabefrist gestrichen worden. Die
+Zeichenzähler und Ausgabe sind aus Zeitgründen gestrichen worden. Die
 `deletion`-Marke trägt neben ihrer Kennung den festgehaltenen Wortlaut, worauf
 sich der Abschnitt über „Text geändert" weiter unten ohnehin stützt.
 

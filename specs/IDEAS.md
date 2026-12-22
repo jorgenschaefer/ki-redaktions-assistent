@@ -12,7 +12,7 @@ Ein Eintrag hier ist nicht abgelehnt, sondern vertagt. `/discovery` liest diese 
 
 **Problem:** Der Nutzer braucht einen Ort für Quellen und Metadaten. Die MVP-Spec erfüllt das mit der Thread-Seitenleiste: ein Thread, in dem nur der Redakteur geschrieben hat, **ist** eine an den Text geheftete Quellenangabe. Was fehlt, ist Struktur — Titel, URL und Notiz als Felder statt als Fließtext, und damit die Möglichkeit, Quellen zu listen, zu sortieren oder der KI gebündelt mitzugeben.
 
-**Warum vertagt:** Die Anforderung ist von der Seitenleiste erfüllt; eine eigene Entität ist Ausbau, nicht Erfüllung. Vollständig unabhängig vom Kern, den die Aufgabenstellung höher bewertet.
+**Warum vertagt:** Die Anforderung ist von der Seitenleiste erfüllt; eine eigene Entität ist Ausbau, nicht Erfüllung. Vom Kern ist sie vollständig unabhängig.
 
 **Würde berühren:** Eine zweite Fläche neben der Thread-Seitenleiste (Tab oder aufklappbarer Bereich); neue Entität `Source` am `Draft`-Aggregat; Erweiterung des KI-Kontexts um die hinterlegten Quellen; ggf. Verknüpfung einzelner Quellen mit Textstellen.
 
@@ -30,7 +30,7 @@ Ein Eintrag hier ist nicht abgelehnt, sondern vertagt. `/discovery` liest diese 
 
 **Problem:** Vorschläge kommen ausschließlich von der KI. Ein Redakteur, der einem Kollegen eine Änderung vorschlagen will statt sie anzuwenden — der Suggesting-Modus aus Google Docs — kann das nicht.
 
-**Warum vertagt:** Er war in der abgelösten Spec 001 der einzige Erzeuger von Vorschlägen und dort unverzichtbar; sobald die KI dieselben Kommandos aufruft, ist er Komfort. Unter der Abgabefrist gestrichen, weil er einen Modus-Umschalter, ein eingabeabfangendes Plugin und die Ablehnung bei zwei berührten Vorschlägen gekostet hätte, ohne ein Pflichtmerkmal der Aufgabenstellung zu erfüllen.
+**Warum vertagt:** Er war in der abgelösten Spec 001 der einzige Erzeuger von Vorschlägen und dort unverzichtbar; sobald die KI dieselben Kommandos aufruft, ist er Komfort. Aus Zeitgründen gestrichen, weil er einen Modus-Umschalter, ein eingabeabfangendes Plugin und die Ablehnung bei zwei berührten Vorschlägen gekostet hätte, ohne für den Kern nötig zu sein.
 
 **Würde berühren:** Eine Segmentsteuerung „Bearbeiten | Vorschlagen" in der Werkzeugleiste; ein Plugin, das Tasten- und Eingabeereignisse auf `suggestInsertText`/`suggestDeleteRange`/`suggestReplaceRange` abbildet; gesperrte Schaltflächen für Absatzumbruch, Zeichenformat und Aufzählung; eine Ablehnung, wenn eine Eingabe zwei offene Vorschläge berührt. **Nicht** die Kommandos selbst — die stehen und werden ohne Browser geprüft.
 
@@ -86,7 +86,7 @@ Ein Eintrag hier ist nicht abgelehnt, sondern vertagt. `/discovery` liest diese 
 
 **Problem:** Heute liegt ein Anker vollständig in einem Block. Die KI kann daher nicht vorschlagen, zwei Absätze zusammenzuziehen, einen Absatz zu teilen oder über eine Absatzgrenze hinweg umzuformulieren — alles plausible redaktionelle Eingriffe.
 
-**Warum vertagt:** Die Blockgrenzen-Regel macht die Klartextprojektion und den Zielblock von `setBlockType` eindeutig und beseitigt eine ganze Klasse von Off-by-one-Fehlern in genau der Mechanik, die die Aufgabenstellung bewertet. Diese Eindeutigkeit war im ersten Wurf mehr wert als die zusätzliche Ausdruckskraft.
+**Warum vertagt:** Die Blockgrenzen-Regel macht die Klartextprojektion und den Zielblock von `setBlockType` eindeutig und beseitigt eine ganze Klasse von Off-by-one-Fehlern in genau der Mechanik, auf die es ankommt. Diese Eindeutigkeit war im ersten Wurf mehr wert als die zusätzliche Ausdruckskraft.
 
 **Würde berühren:** Ankerauflösung und Projektionsregel; eine Operation für Blockstruktur (teilen/zusammenführen), die es heute nicht gibt; die Diff-Darstellung über Blockgrenzen.
 
@@ -148,7 +148,7 @@ Ein Eintrag hier ist nicht abgelehnt, sondern vertagt. `/discovery` liest diese 
 
 ### Demo-Modus als lauffähiger Betriebsmodus
 
-**Problem:** Ohne API-Key sieht man nur die mitgelieferten Demo-Vorschläge; neue Anfragen sind gesperrt. Ein Prüfer ohne OpenAI-Zugang erlebt den KI-Teil nie live.
+**Problem:** Ohne API-Key sieht man nur die mitgelieferten Demo-Vorschläge; neue Anfragen sind gesperrt. Wer keinen OpenAI-Zugang hat, erlebt den KI-Teil nie live.
 
 **Warum vertagt:** Bewusste Entscheidung gegen einen Demo-Modus — Ehrlichkeit über sofortige Vorführbarkeit, und ein stillschweigend eingesprungener Mock-Modus wäre schlimmer als eine klare Fehlermeldung. Der Fake-Provider existiert bereits für die Tests; ihn zum Produktmodus zu erheben wäre wenig Arbeit, falls die Abwägung anders ausfallen soll.
 
@@ -158,7 +158,7 @@ Ein Eintrag hier ist nicht abgelehnt, sondern vertagt. `/discovery` liest diese 
 
 **Problem:** Der fertige Draft muss von Hand aus dem Editor kopiert werden; Formatierung geht dabei je nach Ziel verloren.
 
-**Warum vertagt:** Kein Teil des Kerns und von der Aufgabenstellung nicht gefordert.
+**Warum vertagt:** Kein Teil des Kerns.
 
 **Würde berühren:** Serialisierung des ProseMirror-Dokuments nach Markdown, HTML oder formatierter Zwischenablage; eine Aktion im Editor-Kopfbereich.
 
@@ -182,6 +182,6 @@ Ein Eintrag hier ist nicht abgelehnt, sondern vertagt. `/discovery` liest diese 
 
 **Problem:** Redaktionelle Arbeit ist selten Einzelarbeit. Heute: ein lokaler Nutzer, keine Authentifizierung.
 
-**Warum vertagt:** Weit außerhalb des Rahmens der Aufgabenstellung.
+**Warum vertagt:** Weit außerhalb des Rahmens dieses Projekts.
 
 **Würde berühren:** Praktisch alles — Authentifizierung, Datenbankwechsel weg von SQLite, und vor allem die Vorschlagsmechanik, die dann fremde Änderungen genauso abbilden muss wie eigene. Immerhin: das gewählte Positions-Mapping ist genau die Mechanik, auf der kollaborative Editoren aufbauen, der Kern arbeitet dem also nicht entgegen.

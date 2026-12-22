@@ -46,11 +46,11 @@ Der Rich-Text-Editor ist bewusst nicht Teil dieser Entscheidung — siehe [ADR-0
 
 ## Betrachtete Alternativen
 
-**Postgres statt SQLite.** Verworfen. Postgres bedeutet Docker oder eine lokale Serverinstallation und damit einen Aufbau-Schritt vor dem ersten Start. SQLite ist eine Datei; `npm install && npx prisma migrate dev && npm run dev` genügt. Die Aufgabenstellung nennt beide Optionen gleichrangig, und für genau einen lokalen Nutzer ohne Nebenläufigkeit gibt Postgres nichts zurück.
+**Postgres statt SQLite.** Verworfen. Postgres bedeutet Docker oder eine lokale Serverinstallation und damit einen Aufbau-Schritt vor dem ersten Start. SQLite ist eine Datei; `npm install && npx prisma migrate dev && npm run dev` genügt. Für genau einen lokalen Nutzer ohne Nebenläufigkeit gibt Postgres nichts zurück.
 
 **Offizielles `openai`-SDK statt Vercel AI SDK.** Ernsthaft erwogen. Das offizielle SDK gibt mehr Kontrolle über Tool-Use, Thinking-Konfiguration und Streaming-Details. Verworfen, weil zwei Dinge es tragen, die wir tatsächlich benutzen. Erstens die **strukturierte Ausgabe**: `Output.object` führt die Antwort am Rand durch dasselbe Zod-Schema wie jede andere Fremdeingabe, statt sie von Hand zu zerlegen. Zweitens der **austauschbare Anbieter**: weil das Modell ein Argument ist, hängt der ganze Vorschlagsweg im Test an einem `MockLanguageModelV4` statt an einem echten Aufruf. Die Streaming-Chat-Mechanik des SDK ist ausdrücklich **kein** Grund — die Entscheidung lautet **ein Aufruf, kein Streaming**, und es gibt genau einen Modellaufruf: `generateText`.
 
-**shadcn/ui vollständig übernehmen.** Verworfen. Es liefert schnell viel, aber mit einer sofort wiedererkennbaren Standardästhetik. Die Aufgabenstellung misst den ersten Produkteindruck. Wir übernehmen die Radix-Primitiven darunter — Zugänglichkeit und Fokusverwaltung sind gelöste Probleme, die niemand nachbauen sollte — und gestalten alles Sichtbare auf eigenen Tokens.
+**shadcn/ui vollständig übernehmen.** Verworfen. Es liefert schnell viel, aber mit einer sofort wiedererkennbaren Standardästhetik. Wir übernehmen die Radix-Primitiven darunter — Zugänglichkeit und Fokusverwaltung sind gelöste Probleme, die niemand nachbauen sollte — und gestalten alles Sichtbare auf eigenen Tokens.
 
 **Kein Framework / reines React + Vite.** Verworfen. Wir brauchen Serverrouten für das Laden und Speichern der Drafts einschließlich des serverseitigen `reconcile` und später für die KI-Aufrufe (der API-Key darf den Server nicht verlassen) (siehe [ADR-0003](0003-vorschlaege-als-auszeichnung-im-dokument.md)). Next.js liefert beides ohne eigene Serverkonfiguration.
 

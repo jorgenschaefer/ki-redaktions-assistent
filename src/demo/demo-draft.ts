@@ -5,7 +5,7 @@
  * Er entsteht über **dieselben Kommandos wie die Anwendung** — verankern, vorschlagen,
  * speichern. Geschriebenes Dokument-JSON mit Auszeichnungen könnte Zustände tragen, die der
  * Abgleich beim Laden wieder wegräumt; der Demo-Draft wäre dann leer, und niemand bemerkte es
- * vor dem ersten Blick eines Prüfers.
+ * bis jemand den leeren Draft öffnet.
  */
 import type { EditorState } from '@tiptap/pm/state'
 import type { AiAnswer } from '@/ai/ai-answer'
@@ -67,7 +67,7 @@ const recordedAiAnswer: AiAnswer = {
 /**
  * Spielt den Demo-Draft ein, wenn er noch nicht dasteht. Der Seed-Läufer wird von Hand
  * aufgerufen und läuft dabei auch schon mal ein zweites Mal; zwei gleiche Drafts nebeneinander
- * wären für einen Prüfer schlicht verwirrend.
+ * wären schlicht verwirrend.
  */
 export async function seedDemoDraft(): Promise<boolean> {
   const seeded = await getDraftsByLastChange()

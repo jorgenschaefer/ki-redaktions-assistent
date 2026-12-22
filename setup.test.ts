@@ -29,8 +29,8 @@ describe('Der Setupweg eines frischen Clones', () => {
 
 describe('Die Notizen zur Nutzung agentischer Werkzeuge', () => {
   /**
-   * Die Aufgabenstellung verlangt die Notizen zu den agentischen Werkzeugen als Liefergegenstand.
-   * Ein stehengebliebener Platzhalter erfüllt sie nicht — und fiele beim Abgeben niemandem auf.
+   * Die README soll sagen, wie das Projekt mit KI-Werkzeugen entstanden ist. Ein
+   * stehengebliebener Platzhalter fiele sonst niemandem auf.
    */
   it('trägt die Notizen zur Nutzung agentischer Werkzeuge aus, statt sie anzukündigen', async () => {
     const readme = await projectFile('./README.md')
