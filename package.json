@@ -20,17 +20,17 @@
     "@ai-sdk/openai": "^4.0.44",
     "@prisma/adapter-libsql": "^7.9.1",
     "@prisma/client": "^7.9.1",
-    "@tiptap/core": "^3.30.2",
-    "@tiptap/extension-bold": "^3.30.2",
-    "@tiptap/extension-document": "^3.30.2",
-    "@tiptap/extension-heading": "^3.30.2",
-    "@tiptap/extension-italic": "^3.30.2",
-    "@tiptap/extension-list": "^3.30.2",
-    "@tiptap/extension-paragraph": "^3.30.2",
-    "@tiptap/extension-text": "^3.30.2",
-    "@tiptap/extensions": "^3.30.2",
-    "@tiptap/pm": "^3.30.2",
-    "@tiptap/react": "^3.30.2",
+    "@tiptap/core": "^3.35.3",
+    "@tiptap/extension-bold": "^3.35.3",
+    "@tiptap/extension-document": "^3.35.3",
+    "@tiptap/extension-heading": "^3.35.3",
+    "@tiptap/extension-italic": "^3.35.3",
+    "@tiptap/extension-list": "^3.35.3",
+    "@tiptap/extension-paragraph": "^3.35.3",
+    "@tiptap/extension-text": "^3.35.3",
+    "@tiptap/extensions": "^3.35.3",
+    "@tiptap/pm": "^3.35.3",
+    "@tiptap/react": "^3.35.3",
     "ai": "^7.0.70",
     "next": "^15.5.23",
     "radix-ui": "^1.6.7",
@@ -63,6 +63,8 @@
   "overrides": {
     "postcss": "^8.5.26",
     "sharp": "^0.35.0",
-    "deepmerge-ts": "^8.0.0"
+    "deepmerge-ts": "^8.0.0",
+    "effect": "^3.22.1",
+    "mysql2": "^3.27.0"
   }
 }
