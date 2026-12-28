@@ -20,6 +20,10 @@
 > gebaut: der Wechsel kostete zwei Produktionsdateien, weil das Modell ein Argument ist und
 > kein Import quer durch den Vorschlagsweg. `src/ai/test-models.ts` blieb unangetastet.
 
+> **Nachtrag 2026-12-28 — Next.js auf Version 16 gehoben.**
+> Die Entscheidung gilt unverändert; die Tabelle nennt die neue Hauptversion. Next baut jetzt
+> mit Turbopack statt mit webpack.
+
 ## Kontext
 
 Greenfield-Projekt. Naheliegend ist ein verbreiteter Stack aus Next.js und TypeScript; Abweichungen davon werden begründet.
@@ -35,7 +39,7 @@ Abweichungen vom empfohlenen Stack kosten Begründungsaufwand gegenüber der Pr�
 
 | Ebene | Wahl |
 |---|---|
-| Anwendung | Next.js 15, App Router, TypeScript |
+| Anwendung | Next.js 16, App Router, TypeScript |
 | Styling | Tailwind v4 auf eigenen Tokens; Radix-Primitive für den Dialog |
 | Persistenz | Prisma mit SQLite (Datei) |
 | KI | Vercel AI SDK v7 (`ai`) mit `@ai-sdk/openai` v4 |
