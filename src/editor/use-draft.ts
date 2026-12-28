@@ -124,9 +124,14 @@ export function useDraft(
   /**
    * Der Schreibweg von *jetzt*. Der Zeitplan entsteht einmal und lebt länger als jedes
    * einzelne Rendern; ohne diesen Verweis schriebe sein Zeitgeber den Editor von damals.
+   *
+   * Die zwei abgeschalteten Lint-Regeln hier und an `saveDraft` sichern Voraussetzungen des
+   * React Compilers, den dieses Projekt nicht benutzt. Erst in einem Effekt nachgezogen, könnte
+   * ein Speichern davor noch den Editor von damals schreiben.
    */
   const writeDraft = useRef(async (): Promise<boolean> => true)
 
+  // eslint-disable-next-line react-hooks/refs
   writeDraft.current = async () => {
     if (!editor) return true
 
@@ -150,6 +155,7 @@ export function useDraft(
    * solange der Server einen anderen Stand vor sich hat als der Redakteur — er baute seinen
    * Kontext sonst aus einem Dokument, das es so nicht mehr gibt.
    */
+  // eslint-disable-next-line react-hooks/preserve-manual-memoization
   const saveDraft = useCallback(() => schedule.flush(), [schedule])
 
   /**

@@ -6,16 +6,6 @@ const config = [
   { ignores: ['.next/**', 'node_modules/**', 'src/generated/**', 'next-env.d.ts'] },
   ...coreWebVitals,
   ...typescript,
-  {
-    // Beide Regeln sichern Voraussetzungen des React Compilers, den dieses Projekt nicht benutzt.
-    // `useDraft` schreibt seinen Schreibweg mit Absicht beim Rendern in einen Verweis: in einem
-    // Effekt nachgezogen, könnte ein Speichern davor noch den Editor von damals schreiben.
-    files: ['src/editor/use-draft.ts'],
-    rules: {
-      'react-hooks/refs': 'off',
-      'react-hooks/preserve-manual-memoization': 'off',
-    },
-  },
 ]
 
 export default config
