@@ -19,7 +19,7 @@ Die Qualität der Vorschläge wird bisher nicht automatisch getestet: die Tests 
 
 ## Setup
 
-Vorausgesetzt ist Node.js 20.19, 22.12 oder 24 und neuer (die geraden Linien, siehe `engines`). Sonst nichts — kein Docker, keine Datenbankinstallation, keine Umgebungsvariable:
+Vorausgesetzt ist Node.js 22.22.2, 24.15 oder 26.15.1 und neuer (die geraden Linien, siehe `engines`). Sonst nichts — kein Docker, keine Datenbankinstallation, keine Umgebungsvariable:
 
 ```bash
 npm install              # erzeugt dabei auch den Prisma-Client

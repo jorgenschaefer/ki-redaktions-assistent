@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "engines": {
-    "node": "^20.19 || ^22.12 || >=24.0"
+    "node": "^22.22.2 || ^24.15.0 || >=26.15.1"
   },
   "scripts": {
     "postinstall": "prisma generate",

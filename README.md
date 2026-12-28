@@ -53,7 +53,7 @@ Built with Next.js, TypeScript, Tiptap/ProseMirror, Prisma/SQLite, and the Verce
 
 ## Running it
 
-You need Node.js 20.19, 22.12, or 24 and newer. You do not need Docker or a database server.
+You need Node.js 22.22.2, 24.15, or 26.15.1 and newer. You do not need Docker or a database server.
 
 ```bash
 npm install
